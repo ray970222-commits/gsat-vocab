@@ -173,7 +173,7 @@ const SP='<svg class="sp" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6
 const PARTS=[['ex','例句'],['note','記憶提示'],['form','詞性變化'],['col','搭配詞'],['phr','片語'],['mix','易混淆字'],['stat','級數與考過年度']];
 let W=[],U=[],by={};
 /* 檔案分工：index.json 是輕量目錄（單字、音標、中文），開站只抓它；
-   d/單元-字數.json 是那一個 Part 的完整內容，a/p-單元-字數.mp3 是那一個 Part 的單字發音，a/s-單元-第幾包-字數.mp3 是每 8 個字（熟字冷義 5 個字）的例句發音，都是用到才抓。 */
+   d/單元-字數.json 是那一個 Part 的完整內容，a/p-單元-字數.mp3 是那一個 Part 的單字發音，a/s-單元-第幾包-字數.mp3 是每 8 個字（熟字冷義 7 個字）的例句發音，都是用到才抓。 */
 const dt={},nm=u=>u+'-'+U.find(x=>x.id==u).w.length,PS=10;
 const need=ws=>Promise.all([...new Set(ws.filter(w=>!w.a).map(w=>w.u))].map(u=>dt[u]??=fetch('d/'+nm(u)+'.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>a.forEach(x=>by[x.w]&&Object.assign(by[x.w],x))).catch(e=>{delete dt[u];throw e})));
 const WAIT='<p style="padding-block:40px">載入中…</p>',FAIL='<p style="padding-block:40px">這部分載入失敗，請檢查網路後重新整理。</p>';
@@ -218,7 +218,7 @@ const li=w=>`<li data-w="${w.w}"><button class="say" data-h="${w.w}" aria-label=
 const ex=(w,i,e,t)=>`<button class="ex" data-c="${w.w}:${i}"><span lang="en">${hl(e)}</span><span class="t">${E(t)}</span></button>`;
 /* ---- 首頁 ---- */
 let hero;
-function setHero(){const c=W.filter(w=>w.u.startsWith('cold')&&w!=hero&&w.s.some(s=>!s.r));hero=c[Math.random()*c.length|0];const r=hero.s.filter(s=>s.r);
+function setHero(){const c=W.filter(w=>w.u.startsWith('cold')&&w!=hero&&w.s.some(s=>!s.r)&&w.s.some(s=>s.r));hero=c[Math.random()*c.length|0];const r=hero.s.filter(s=>s.r);
   $('hw').textContent=hero.w;$('hw').href='#w-'+hero.w;$('h1z').textContent=hero.s.find(s=>!s.r).z;$('h2z').textContent=r[0].z}
 const uname=u=>(u.startsWith('cold')?'熟字冷義':'Level '+u[1])+' Part '+u.split('-')[1];
 const TABS=[['cold','熟字冷義','字很簡單，考的卻是你沒想到的那個意思。'],...[3,4,5,6].map(n=>['l'+n,'Level '+n,'大致照歷屆學測出現過的年度數排，Part 1 最常考。'])];let tab=load('gv-tab','cold');
