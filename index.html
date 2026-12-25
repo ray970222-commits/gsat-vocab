@@ -30,7 +30,7 @@ a{color:var(--link)}
 .btn.main{background:var(--main);border-color:var(--main);color:#fff;font-weight:700}
 .btn[aria-pressed=true],.btn[aria-checked=true]{background:var(--ink);color:var(--bg)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-mark{background:none;color:inherit;font-weight:700}
+mark.ask{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}mark{background:none;color:inherit;font-weight:700}
 .sub{color:var(--sub);font-size:14px}
 input[type=text],input[type=search],select{height:44px;border:1px solid var(--ink);background:var(--bg);padding:0 12px;border-radius:0;font-size:16px}
 [hidden]{display:none!important}
@@ -326,7 +326,7 @@ const KIND=[['mean','看句子選意思'],['spell','聽發音拼字'],['fill','�
 let qs={scope:'today',kind:'mean'},Q=null;
 const pool=()=>setOf(qs.scope);
 async function make(){const k=qs.kind,l=[];let p=pool();
-  if(p.length>=8){const us=mix([...new Set(p.map(w=>w.u))]).slice(0,5);p=mix(p.filter(w=>us.includes(w.u))).slice(0,18)}
+  if(p.length>=8){const us=mix([...new Set(p.map(w=>w.u))]).slice(0,5);p=mix(p.filter(w=>us.includes(w.u))).slice(0,k=='form'?60:18)}
   await need(p);
   for(const w of p){if(k=='mean')w.s.forEach((s,i)=>l.push({w:w.w,i}));else if(k=='spell')l.push({w:w.w});else if(k=='fill')w.s.forEach((s,i)=>l.push({w:w.w,i}));else w.f.forEach((f,i)=>{if(f.w!=w.w)l.push({w:w.w,i})})}
   const seen={},pick=mix(l).filter(q=>(seen[q.w]=(seen[q.w]||0)+1)<=(p.length<8?9:1)).slice(0,10);
@@ -348,7 +348,7 @@ function quiz(){const el=$('quiz');
   const q=Q.l[Q.n],w=by[q.w],I=ix(w),r=ansOf(q),d=Q.a!==null,k=Q.k,src=k=='form'?w.f[q.i]:k=='spell'?w.s[0]:w.s[q.i];
   const bl=E(src.e).replace(/\[(.+?)\]/,(m,x)=>d?`<mark>${x}</mark>`:`<span class="blank">${k=='fill'?x[0]+' '+'_ '.repeat(x.length-1):'　'}</span>`);
   let h=`<div class="row" style="justify-content:space-between"><button id="quit" style="min-height:44px;color:var(--link)">結束測驗</button><span>${Q.n+1}／${Q.l.length}</span></div><div class="bar"><i style="width:${Q.n/Q.l.length*100}%"></i></div>`;
-  if(k=='mean')h+=`<p class="qt" lang="en">${hl(src.e)}</p><p class="qz sub">畫黃線的字在這句是什麼意思？</p><div class="ops">${q.o.map((o,i)=>`<button data-i="${i}" ${d?'disabled':''} class="${d?o==r?'good':o==Q.a?'bad':'':''}">${E(o)}</button>`).join('')}</div>`;
+  if(k=='mean')h+=`<p class="qt" lang="en">${E(src.e).replace(/\[(.+?)\]/,'<mark class="ask">$1</mark>')}</p><p class="qz sub">畫底線的字在這句是什麼意思？</p><div class="ops">${q.o.map((o,i)=>`<button data-i="${i}" ${d?'disabled':''} class="${d?o==r?'good':o==Q.a?'bad':'':''}">${E(o)}</button>`).join('')}</div>`;
   else{h+=k=='spell'?`<p class="qt"><button class="btn" data-h="${w.w}">${SP}&nbsp;再聽一次</button></p><p class="qz">${E(w.s.map(s=>s.z).slice(0,2).join('；'))}</p>`:k=='fill'?`<p class="qt" lang="en">${bl}</p><p class="qz">${E(src.t)}</p>`:`<p class="qt" lang="en">${bl}</p><p class="qz">${E(src.t)}</p><p class="qz">把 <b lang="en">${w.w}</b> 變成正確的詞性和字形</p>`;
     if(!d)h+=`<form class="typ" id="tf"><input type="text" id="ta" lang="en" aria-label="輸入答案" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn main">送出</button><button type="button" class="btn" id="idk">不知道</button></form>`}
   if(d){const near=!Q.r&&k=='fill'&&Q.a.trim().toLowerCase()==w.w;h+=`<div class="ans"><h2>${Q.r?'答對了':near?'字對了，但這裡要寫成 ':k=='mean'?'答錯了':'答案是 '}${!Q.r&&k!='mean'?`<span lang="en">${E(r)}</span>`:''}</h2>${!Q.r&&k!='mean'&&Q.a?`<p>你寫的是 <span lang="en">${E(Q.a)}</span></p>`:''}${ex(w,k=='form'?I.fe(q.i):I.s(k=='spell'?0:q.i),src.e,src.t)}${src.n?`<p class="nt">${E(src.n)}</p>`:''}<div class="row" style="margin-top:14px"><button class="btn main" id="nx">${Q.n+1<Q.l.length?'下一題':'看結果'}</button><a href="#w-${w.w}">看 ${w.w} 的完整說明</a></div></div>`}
