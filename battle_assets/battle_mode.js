@@ -608,7 +608,7 @@
       if (fill) { fill.style.transform = `scaleX(${r.toFixed(4)})`; fill.className = 'bm-timer-fill' + (r <= 0.33 ? ' danger' : r <= 0.66 ? ' mid' : ''); }
       const sec = Math.ceil(leftSec) + ' 秒';
       if (num && num.textContent !== sec) num.textContent = sec;
-      if (hint) hint.textContent = r > 0.66 ? f.moves.crit.hint : r > 0.33 ? f.moves.med.hint : f.moves.light.hint;
+      if (hint) hint.textContent = r > 0.66 ? f.moves.crit.hint : r > 0.33 ? f.moves.med.hint : this.state.stage === 2 && this.state.veil ? '⚠️ 太慢，打不破偽裝' : f.moves.light.hint;
     }
 
     _later(fn, ms) { const id = setTimeout(fn, ms); this.timers.push(id); return id; }
@@ -749,11 +749,11 @@
         const tier = this.ratio > 0.66 ? 'crit' : this.ratio > 0.33 ? 'med' : 'light';
         const f = FIGHTERS[st.fighter];
         const baseMv = f.moves[tier];
-        // 最終 BOSS 的偽裝會擋下第一擊
-        const veil = st.stage === 2 && st.veil;
-        const isFinisher = !veil && (st.mHp - baseMv.dmg <= 0);
+        // 最終 BOSS 的偽裝會擋下第一擊；答得太慢（最弱那級）打不破，也不扣血
+        const veiled = st.stage === 2 && st.veil, blocked = veiled && tier === 'light', veil = veiled && !blocked;
+        const isFinisher = !veiled && (st.mHp - baseMv.dmg <= 0);
         const mv = isFinisher ? f.moves.fin : baseMv;
-        const dmg = veil ? 20 : isFinisher ? st.mHp : mv.dmg;
+        const dmg = blocked ? 0 : veil ? 20 : isFinisher ? st.mHp : mv.dmg;
         if (veil) st.veil = false;
         const toRage = st.stage === 2 && !st.rage && !isFinisher && st.mHp - dmg <= st.mMax / 2;
         if (toRage) st.rage = true;
@@ -775,11 +775,13 @@
         const land = () => {
           if (this.pending !== hitId) return; this.pending = null;
           if (isFinisher || tier === 'crit') this.stageBg?.burst();
-          this._pop(80, 13, `-${dmg}`, veil ? '偽裝被打破了！' : isFinisher ? '終結一擊！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
+          this._pop(blocked ? 76 : 80, 13, blocked ? '沒打破！' : `-${dmg}`, blocked ? '答得太慢' : veil ? '偽裝被打破了！' : isFinisher ? '終結一擊！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
           if (isFinisher) {
             this.mSprite?.play('ko', { holdLast: true });
             this._koStamp(st.stage === 2 ? 'VICTORY!' : 'K.O.!!');
             if (st.stage === 1) this._later(() => this._enterFinal(), 2500);
+          } else if (blocked) {
+            // 偽裝還在，謎擬Q 沒事
           } else if (veil) {
             this.mSprite?.play('disguise');
           } else {
