@@ -274,7 +274,7 @@
       this.clock = (this.clock || 0) + dt;
       const draw = (k) => ctx.drawImage(entry.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox + this.px, m.oy + this.py, m.fw, m.fh);
       // 分格動作（最終 BOSS）：換到下一格時短短融接，不會一張一張跳
-      if (m.dur && idx !== this.shown && this.frame > 0.001 && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = m.keys ? 0.02 : m.mix ? m.mix : Math.min(0.085, Math.max(0.035, m.dur[idx] * 0.00062)); }
+      if (m.dur && idx !== this.shown && (this.frame > 0.001 || m.cyc) && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = m.keys ? 0.02 : m.mix ? m.mix : Math.min(0.085, Math.max(0.035, m.dur[idx] * 0.00062)); }
       this.shown = idx; this.shownId = this.moveId;
       if (this.onFrame) { const f = this.onFrame; while (this.fired < idx && this.onFrame === f) { const i = ++this.fired, n = m.keys ? m.keys.indexOf(i) : i; if (n >= 0) f(n); } } // 補過中間格的圖：只在原本的關鍵格通知
       if (this.moveId === 'idle' || this.moveId === this.rest) {
@@ -668,6 +668,8 @@
       // 披風皮卡丘：第 4 格肚皮著地，配落地聲和小震動
       const thud = this.state?.fighter === 'pikay' ? (i) => { if (i === 3) { SFX.thud(); this.vfx?.triggerSkill('soft_impact', document.getElementById('bmRightF'), document.getElementById('bmLeftF'), 420); } } : null;
       this.pSprite?.play('ko', { holdLast: true, onFrame: thud });
+      // 超夢的念力會先把人舉起再摔下，從往前撲那格接，才不會像落地兩次
+      if (thud && this.state.stage !== 2 && this.pSprite) { this.pSprite.frame = 2; this.pSprite.fired = 1; }
     }
     // 左上角的進化石：連對 0～3 題亮幾段；進化後一直滿著
     _gem() {
