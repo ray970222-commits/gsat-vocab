@@ -548,16 +548,24 @@
     _startLoop() {
       cancelAnimationFrame(this.rafId);
       this.lastTs = performance.now();
-      let slow = 1 / 60, seen = 0;
+      let slow = 1 / 60, seen = 0, raf = this.lastTs, busyAt = 0;
       const loop = (now) => {
+        if (!document.getElementById('bmArena')) return;
+        this.rafId = requestAnimationFrame(loop);
+        const gap = Math.min(0.05, Math.max(0.001, (now - raf) / 1000)); raf = now;
+        // 省電：出招時每秒畫 60 次，站著等答題時 30 次就夠順，手機比較不燙
+        const act = (s) => s && (s.hold > 0 || s.over || s.heat || (s.moveId !== 'idle' && s.moveId !== s.rest && !(s.holdLast && s.moveId === s.shownId && s.frame >= (loadSheet(s.charId, s.moveId)?.meta.frames || 1) - 1)));
+        if (act(this.pSprite) || act(this.mSprite) || this.vfx?.active) busyAt = now;
+        const fps = now - busyAt < 250 ? 60 : 30;
+        if (this.stageBg) this.stageBg.fps = fps;
+        if (now - this.lastTs < 1000 / fps - 5) return;
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
         // 手機跑不動時，自動降低背景解析度，讓動作保持順
-        slow = slow * 0.97 + dt * 0.03;
-        if (++seen > 150 && slow > 1 / 40 && this.stageBg && (this.stageBg.maxScale || 3) > 1.5) { this.stageBg.maxScale = (this.stageBg.maxScale || 3) > 2 ? 2 : 1.5; this.stageBg.resize?.(); seen = 0; slow = 1 / 60; }
+        slow = slow * 0.97 + gap * 0.03;
+        if (++seen > 150 && slow > 1 / 40 && this.stageBg && (this.stageBg.maxScale || 2.25) > 1.5) { this.stageBg.maxScale = (this.stageBg.maxScale || 2.25) > 2 ? 2 : 1.5; this.stageBg.resize?.(); seen = 0; slow = 1 / 60; }
         this.lastTs = now;
         this.pSprite?.step(dt);
         this.mSprite?.step(dt);
-        if (document.getElementById('bmArena')) this.rafId = requestAnimationFrame(loop);
       };
       this.rafId = requestAnimationFrame(loop);
     }
@@ -574,12 +582,13 @@
       this.qStartMs = performance.now();
       this.ratio = 1;
       this.onTimeoutCb = onTimeout;
+      let shown = 0;
       const tick = () => {
         if (!this.state || !document.getElementById('bmTFill')) return;
         const elapsed = (performance.now() - this.qStartMs) / 1000;
         const left = Math.max(0, this.qLimitSec - elapsed);
         this.ratio = left / this.qLimitSec;
-        this._updateTimerUI(left, this.ratio);
+        if (left <= 0 || elapsed - shown > 0.045) { shown = elapsed; this._updateTimerUI(left, this.ratio); }
         if (left <= 0) {
           this.stopTimer();
           const cb = this.onTimeoutCb; this.onTimeoutCb = null;
@@ -597,7 +606,8 @@
       const f = FIGHTERS[this.state.fighter];
       const fill = document.getElementById('bmTFill'), num = document.getElementById('bmTNum'), hint = document.getElementById('bmTHint');
       if (fill) { fill.style.transform = `scaleX(${r.toFixed(4)})`; fill.className = 'bm-timer-fill' + (r <= 0.33 ? ' danger' : r <= 0.66 ? ' mid' : ''); }
-      if (num) num.textContent = Math.ceil(leftSec) + ' 秒';
+      const sec = Math.ceil(leftSec) + ' 秒';
+      if (num && num.textContent !== sec) num.textContent = sec;
       if (hint) hint.textContent = r > 0.66 ? f.moves.crit.hint : r > 0.33 ? f.moves.med.hint : f.moves.light.hint;
     }
 
