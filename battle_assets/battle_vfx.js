@@ -38,6 +38,7 @@
     azure_slash: ['#b4dcff', '#232c5c'],
     shadow_slash: ['#ecd0ff', '#2a1c4a'],
     soft_impact: ['#ffffff', '#8a7f8a'],
+    heavy_hit: ['#e6c8ff', '#1c1036'],
     transform_burst: ['#b9d6ff', '#1c1a44'],
     psychic_telekinesis: ['#ecd0ff', '#3c2a66'],
     volt_rush: ['#fff0b8', '#4a5088'],
@@ -1089,6 +1090,14 @@ void main() {
       [-1, 0, 1].forEach((lane) => this.ribbons.push({ delay: (lane + 1) * 0.02, age: 0, life: S * 0.72, layers: [...LAYERS.lilac, [0.12, '#ffffff']], edge: 1, front: true, build: (q) => { const head = easeOut(q / 0.16, 2), tail = ramp(q, 0.3, 1) ** 1.6 * 0.96; if (head - tail < 0.02) return []; const length = tr * (3.1 - Math.abs(lane) * 0.6), width = tr * (lane ? 0.2 : 0.3) * (1 - ramp(q, 0.25, 1) * 0.75); return [Array.from({ length: 40 }, (_, n) => { const s = n / 39, t = lerp(tail, head, s) * 2 - 1, along = (t * length) / 2, across = lane * tr * 0.55 + (1 - t * t) * length * 0.13; return { x: tx + ax * along - ay * across, y: ty + ay * along + ax * across, w: width * Math.sin(Math.PI * s ** 0.85) ** 1.25 }; })]; } }));
       this._burstBits(tx, ty, 30, tk, ['#2a0f52', '#6b22c9', '#c084fc', '#f3e4ff'], { speed: [180, 640], life: [0.3, 0.7] });
       this._emit(0, S * 0.5, 0.03, () => this._puff(tx + spread(tr * 1.6), aim.floor - rand(0, 0.8) * tr, tk, '#3a1a5e', { vx: spread(80) * tk, vy: rand(-110, -40) * tk, size: rand(14, 26) * tk, grow: rand(20, 40) * tk, alpha: 0.55, life: S * rand(0.3, 0.5) }));
+    },
+    heavy_hit({ caster, aim, targetEl, S }) { // 斬殺技命中：裂痕已經畫在圖裡，這裡只加震動、衝擊環和碎片
+      const { cx: tx, cy: ty, radius: tr, k: tk } = aim;
+      this._shake(16, caster.k); this._hit(targetEl);
+      this._star(tx, ty, tr * 2.1, S * 0.2, { colors: VIOLET, points: 26, front: false });
+      [[3.4, 0, 13], [2.2, 0.05, 8]].forEach(([size, delay, width]) => this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * size, delay, life: S * 0.4, k: tk, width, layers: LAYERS.violet }));
+      this._flare(tx, ty, tr * 6, tr * 6, '#8a2be2', 0.9, 0, S * 0.7);
+      this._burstBits(tx, ty, 44, tk, ['#2a0f52', '#6b22c9', '#e07bff', '#ffffff'], { speed: [240, 820], life: [0.35, 0.8] });
     },
     soft_impact({ caster, aim, targetEl, S }) { // 亂打：小衝擊和煙塵
       const { cx: tx, cy: ty, radius: tr, k: tk } = aim, x = tx + spread(tr), y = ty + spread(tr * 0.8);

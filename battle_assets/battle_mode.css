@@ -13,7 +13,7 @@
 .bm-f-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--main) 14%,transparent);color:var(--main)}
 .bm-f-desc{font-size:12px;color:var(--sub);margin-top:2px;line-height:1.4}
 
-.bm-wrap{margin:0 -20px;overflow:hidden}
+.bm-wrap{margin:0 -20px;overflow:hidden;background:#140c16}
 .bm-arena{
   position:relative;height:200px;overflow:hidden;container-type:size;
   background:#140c16;user-select:none;-webkit-user-select:none;transform-origin:center center;
@@ -90,7 +90,7 @@
 .bm-mega-dots i.on{background:#38bdf8}
 
 /* 畫面和題目之間只留一列：答題前是倒數，答題後是結果和下一題 */
-.bm-line{height:44px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--line)}
+.bm-line{position:relative;z-index:1;background:var(--bg);height:44px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--line)}
 .bm-timer{position:relative;flex:1;height:24px;background:var(--line);overflow:hidden}.bm-timer[hidden],#bmResult[hidden]{display:none}
 .bm-timer>i{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.7)}
 .bm-timer-fill{position:absolute;inset:0;background:#1d6f56;transform-origin:left center;transition:background-color .25s ease}
@@ -108,3 +108,7 @@
 .fight .typ{margin-top:8px;gap:8px;flex-wrap:nowrap}.fight .typ input{height:46px;flex:1 1 60px;font-size:20px}.fight .typ .btn{min-height:46px;padding:4px 12px;flex:none}
 .fight .ans{margin-top:14px}
 .fight .tight .qt{font-size:17px;margin-top:5px}.fight .tight .qz.hint{display:none}.fight .tight .ops{margin-top:5px}.fight .tight .ops button{min-height:40px;font-size:15px;padding-block:3px}
+
+/* 斬殺技蓄力時，背景壓暗（在角色後面） */
+.bm-dark{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity .45s ease;background:radial-gradient(ellipse at 60% 62%,rgba(24,6,48,.38) 20%,rgba(10,2,24,.86) 100%)}
+.bm-dark.on{opacity:1}

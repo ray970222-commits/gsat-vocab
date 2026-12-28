@@ -19,7 +19,8 @@
       rough: { name: '嬉鬧', sheet: 'rough', hits: [470, 830, 1180], dash: [210, 420, 1420, 1900], len: 2250, reach: 0.12 },
       sneak: { name: '影子偷襲', sheet: 'sneak', hits: [1340], dash: [650, 960, 1620, 1850], len: 1900 },
       swords: { name: '劍舞・暗影爪', sheet: 'swords', then: 'claw', wait: 1120, hits: [1450], dash: [1180, 1360, 1740, 2020], len: 2150 },
-      finisher: { name: '巨影裂爪', sheet: 'finisher', hits: [1470], dash: [1290, 1440, 1780, 2060], len: 2050 },
+      // 斬殺技：打擊點跟著第 13、14 格走，不用計時器
+      finisher: { name: '巨影裂爪', sheet: 'finisher', hits: [], dash: [620, 1190, 1720, 2250], len: 2300, reach: 0.36 },
     },
   };
   const MEGA_COMBO = 3;
@@ -168,7 +169,9 @@
       }
       ctx.restore();
     }
-    play(moveId, { loop = false, holdLast = false, onDone = null } = {}) {
+    play(moveId, { loop = false, holdLast = false, onDone = null, onFrame = null } = {}) {
+      this.onFrame = onFrame; // 播到某一格時通知，手機掉格也不會漏
+      this.fired = -1;
       this.moveId = moveId;
       this.frame = 0;
       this.loop = loop;
@@ -187,6 +190,7 @@
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.imageSmoothingQuality = 'high';
       const m = entry.meta;
+      if (this.hold > 0) { this.hold -= dt; dt = 0; } // 卡幀
       this.frame += m.dur ? dt * 1000 / m.dur[Math.min(m.dur.length - 1, Math.floor(this.frame))] : dt * m.fps;
       let idx = Math.floor(this.frame);
       if (idx >= m.frames) {
@@ -207,8 +211,9 @@
       this.clock = (this.clock || 0) + dt;
       const draw = (k) => ctx.drawImage(entry.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
       // 分格動作（最終 BOSS）：換到下一格時短短融接，不會一張一張跳
-      if (m.dur && idx !== this.shown && this.frame > 0.001 && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = 0.055; }
+      if (m.dur && idx !== this.shown && this.frame > 0.001 && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = Math.min(0.085, Math.max(0.035, m.dur[idx] * 0.00062)); }
       this.shown = idx; this.shownId = this.moveId;
+      if (this.onFrame) { const f = this.onFrame; while (this.fired < idx && this.onFrame === f) f(++this.fired); }
       if (this.moveId === 'idle' || this.moveId === this.rest) {
         // 待機固定用同一格，只做很輕的吸氣、吐氣（一次約 4 秒），腳底不動
         const b = Math.sin(this.clock * (Math.PI * 2 / 4) + (this.charId === 'mewtwo' ? 1.9 : 0)), foot = m.oy + m.fh - 3;
@@ -245,7 +250,16 @@
     g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
     o.connect(g).connect(c.destination); o.start(now); o.stop(now + dur);
   }
+  function noise(dur, vol, f1, f2) { // 揮爪的風聲、爆裂聲
+    const c = getAudio(); if (!c) return;
+    const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain();
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    s.buffer = b; q.type = 'bandpass'; q.Q.value = 0.9; q.frequency.setValueAtTime(f1, c.currentTime); q.frequency.exponentialRampToValueAtTime(f2, c.currentTime + dur);
+    g.gain.setValueAtTime(vol, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur); s.connect(q).connect(g).connect(c.destination); s.start();
+  }
   const SFX = {
+    swing() { noise(0.22, 0.2, 500, 2600); },
+    rip() { noise(0.34, 0.34, 3200, 240); tone('sawtooth', 300, 60, 0.3, 0.13); tone('sine', 120, 34, 0.45, 0.2); },
     hit(isBlue, isBoss) {
       if (isBoss) { tone('sine', 540, 140, 0.42, 0.14); return; }
       tone('sawtooth', isBlue ? 520 : 420, isBlue ? 160 : 120, 0.34, 0.11, 0.05);
@@ -345,6 +359,7 @@
               <div id="bmPCard"><span><b id="bmPName">${f.name}</b> <i id="bmPHpN">${this.state.pHp}</i></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmPHpG" style="width:${pPct}%"></div><div class="bm-hp-fill" id="bmPHpF" style="width:${pPct}%"></div></div><span class="bm-mega-dots" id="bmMegaGauge" ${this.prefs.fighter === 'charizard' ? '' : 'hidden'}></span></div>
               <div><span><i id="bmMHpN">${this.state.mHp}</i> <b id="bmMName">${this.bossName}</b></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmMHpG" style="width:${mPct}%"></div><div class="bm-hp-fill" id="bmMHpF" style="width:${mPct}%"></div></div></div>
             </div>
+            <div class="bm-dark" id="bmDark"></div>
             <div id="bmComboSlot"></div>
             <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas" width="384" height="384"></canvas></div>
             <div class="bm-fighter right" id="bmRightF"><div class="bm-shadow"></div><canvas id="bmMCanvas" width="384" height="384"></canvas></div>
@@ -551,7 +566,7 @@ mgEl.hidden = st.fighter === 'megax';
       this.stopTimer();
       if (!this.prefs.enabled || !this.state) return null;
       this._clearTimers();
-      this.dash?.cancel(); this.dash = null;
+      this.dash?.cancel(); this.dash = null; document.getElementById('bmDark')?.classList.remove('on');
       if (this.between) this._enterFinal();
       const st = this.state;
       if (st.rage && this.mSprite) this.mSprite.rest = 'rage';
@@ -567,7 +582,7 @@ mgEl.hidden = st.fighter === 'megax';
         const veil = st.stage === 2 && st.veil;
         const isFinisher = !veil && (st.mHp - baseMv.dmg <= 0);
         const mv = isFinisher ? f.moves.fin : baseMv;
-        const dmg = veil ? 10 : isFinisher ? st.mHp : mv.dmg;
+        const dmg = veil ? 20 : isFinisher ? st.mHp : mv.dmg;
         if (veil) st.veil = false;
         const toRage = st.stage === 2 && !st.rage && !isFinisher && st.mHp - dmg <= st.mMax / 2;
         if (toRage) st.rage = true;
@@ -677,6 +692,26 @@ mgEl.hidden = st.fighter === 'megax';
         { translate: '0px 0px', offset: Math.min(1, home / len) }, { translate: '0px 0px', offset: 1 },
       ], { duration: len });
     }
+    // 巨影裂爪 18 格的事件（i 從 0 算起，所以第 13 格是 12）
+    _ripEvents(arena, lf, rf, dmg) {
+      const dark = document.getElementById('bmDark'); dark?.classList.add('on');
+      let settled = false;
+      const settle = () => {
+        if (settled) return; settled = true;
+        this.pSprite?.burn('shadow', 0, 0.9); this.pSprite?.play('ko', { holdLast: true });
+        this._pop(28, 10, `-${dmg}`, '終結一擊！', 'boss fin'); this._koStamp('K.O.!!', 'lose'); this._updateUI();
+      };
+      this._later(() => { settle(); dark?.classList.remove('on'); }, 3600); // 圖沒載到也能正常結算
+      return (i) => {
+        if (i === 8) this.stageBg?.setCameraFocus(0.75, 0.12);
+        else if (i === 9) { SFX.swing(); this.stageBg?.setCameraFocus(-0.4, 0.06); }
+        else if (i === 12) { // 裂爪出現：音效、震動、卡幀
+          SFX.rip(); this.vfx?.triggerSkill('heavy_hit', rf, lf, 900);
+          for (const s of [this.pSprite, this.mSprite]) if (s) s.hold = 0.075;
+        } else if (i === 13) { this.stageBg?.burst(); settle(); }
+        else if (i === 14) dark?.classList.remove('on');
+      };
+    }
     _finalStrike(isTimeout, arena, lf, rf) {
       const st = this.state, dmg = (isTimeout ? 28 : 22) + (st.rage ? 4 : 0), isFinisher = st.pHp - dmg <= 0;
       const pool = ['claw', 'rough', 'sneak'].filter((k) => k !== st.lastBoss);
@@ -685,7 +720,7 @@ mgEl.hidden = st.fighter === 'megax';
       this._banner(`${isFinisher ? '終結技！' : isTimeout ? '時間到！' : ''}${FINAL.name}使出「${mv.name}」！`, isFinisher ? 'fin-boss' : '');
       if (isFinisher) arena.classList.add('finisher-m');
       this.stageBg?.setCameraFocus(isFinisher ? 0.7 : 0.4, 0.08);
-      this.mSprite?.play(mv.sheet, { onDone: mv.then ? () => this.mSprite?.play(mv.then) : null });
+      this.mSprite?.play(mv.sheet, { onDone: mv.then ? () => this.mSprite?.play(mv.then) : null, onFrame: isFinisher ? this._ripEvents(arena, lf, rf, dmg) : null });
       this._dash(rf, lf, mv.dash, mv.len, mv.reach);
       mv.hits.forEach((t, i) => this._later(() => {
         const last = i === mv.hits.length - 1;
