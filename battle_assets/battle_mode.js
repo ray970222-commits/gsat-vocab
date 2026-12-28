@@ -35,7 +35,7 @@
     megax: {
       name: '超級噴火龍 X', sub: 'MEGA X', icon: '💎',
       moves: {
-        light: { name: '蒼炎龍爪', sheet: 'blue_claw', vfx: 'emerald_slash', dmg: 18, lunge: true, pop: 'blue', hint: '💎 蒼炎龍爪' },
+        light: { name: '蒼炎龍爪', sheet: 'blue_claw', vfx: 'azure_slash', dmg: 18, lunge: true, pop: 'blue', hint: '💎 蒼炎龍爪' },
         med:   { name: '龍之波動', sheet: 'dragon_pulse', vfx: 'blue_plasma_fire', dmg: 26, lunge: false, pop: 'blue', hint: '🔵 龍之波動！' },
         crit:  { name: '蒼藍閃焰衝鋒', sheet: 'flare_blitz', vfx: 'blue_plasma_fire', dmg: 34, lunge: true, pop: 'blue', hint: '💎 蒼藍閃焰衝鋒！' },
         fin:   { name: '終結技・蒼藍爆炸烈焰', sheet: 'finisher', vfx: 'blue_plasma_fire', dmg: 56, lunge: false, pop: 'blue fin' },
@@ -57,7 +57,7 @@
   async function ensureManifest() {
     if (MANIFEST) return MANIFEST;
     try {
-      const r = await fetch(ASSET_BASE + 'v6_sheets/manifest.json');
+      const r = await fetch(ASSET_BASE + 'v8_webp/manifest.json');
       if (r.ok) MANIFEST = await r.json();
     } catch {}
     return MANIFEST;
@@ -68,20 +68,60 @@
     if (SHEET_CACHE[key]) return SHEET_CACHE[key];
     const meta = MANIFEST && MANIFEST[charId] && MANIFEST[charId][moveId];
     if (!meta) return null;
+    // 好幾招共用同一張圖時，只載入一次
+    const twin = Object.values(SHEET_CACHE).find((e) => e.meta.file === meta.file);
+    if (twin) { const e = { img: twin.img, meta, get ready() { return twin.ready; } }; SHEET_CACHE[key] = e; return e; }
     const img = new Image();
     img.src = ASSET_BASE + meta.file;
     const entry = { img, meta, ready: false };
-    img.onload = () => { entry.ready = true; };
+    // 先解壓縮完才算準備好，出招那一刻才不會頓一下
+    img.onload = () => { (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => { entry.ready = true; }); };
+    img.onerror = () => { delete SHEET_CACHE[key]; };
     SHEET_CACHE[key] = entry;
     return entry;
   }
 
   function preloadFighter(charId) {
     if (!MANIFEST) return;
-    const chars = charId === 'charizard' ? ['charizard', 'megax', 'mewtwo'] : [charId, 'mewtwo'];
-    chars.forEach((c) => {
-      if (MANIFEST[c]) Object.keys(MANIFEST[c]).forEach((m) => loadSheet(c, m));
+    // 分批載入：先抓開打就會用到的，終結技、倒地、進化等前一批好了再抓
+    const chars = charId === 'charizard' ? ['charizard', 'mewtwo', 'megax'] : [charId, 'mewtwo'];
+    const late = (c, m) => c === 'megax' || m === 'finisher' || m === 'ko' || m === 'mega_evolve';
+    const all = chars.flatMap((c) => Object.keys(MANIFEST[c] || {}).map((m) => [c, m]));
+    const wait = all.filter(([c, m]) => !late(c, m)).sort((a, b) => (b[1] === 'idle') - (a[1] === 'idle')).map(([c, m]) => {
+      const e = loadSheet(c, m);
+      return e.ready ? null : new Promise((ok) => { e.img.addEventListener('load', ok, { once: true }); e.img.addEventListener('error', ok, { once: true }); });
     });
+    Promise.all(wait).then(() => all.filter(([c, m]) => late(c, m)).forEach(([c, m]) => loadSheet(c, m)));
+  }
+
+  // 每個場地的光：[亮邊顏色, 亮邊強度, 光從哪邊來(1 右 / -1 左), 暗面顏色]
+  const LIGHT = {
+    volcano: ['255,176,92', 0.75, 1, '40,8,24'],
+    stadium: ['214,232,255', 0.7, 1, '14,18,48'],
+    cosmic: ['206,170,255', 0.75, -1, '22,8,54'],
+    forest: ['255,244,190', 0.65, -1, '10,34,30'],
+    canal: ['255,250,226', 0.65, 1, '14,40,66'],
+  };
+  const offA = document.createElement('canvas'), offB = document.createElement('canvas');
+  offA.width = offA.height = offB.width = offB.height = 384;
+  // 依角色輪廓打光：迎光面加亮邊、背光面和下半身加暗，看起來比較有厚度
+  function shade(cv, ctx, arenaId) {
+    const [rim, power, dir, dark] = LIGHT[arenaId] || LIGHT.stadium;
+    const a = offA.getContext('2d'), b = offB.getContext('2d'), S = 384;
+    a.globalCompositeOperation = 'copy'; a.drawImage(cv, 0, 0);
+    const edge = (dx, dy, color, alpha, op) => {
+      b.globalCompositeOperation = 'copy'; b.globalAlpha = 1; b.drawImage(offA, 0, 0);
+      b.globalCompositeOperation = 'destination-out'; b.drawImage(offA, dx, dy);
+      b.globalCompositeOperation = 'source-in'; b.fillStyle = `rgb(${color})`; b.fillRect(0, 0, S, S);
+      ctx.globalCompositeOperation = op; ctx.globalAlpha = alpha; ctx.drawImage(offB, 0, 0);
+    };
+    ctx.save();
+    for (const d of [10, 18]) edge(dir * d, -d * 0.45, dark, 0.1, 'source-atop');
+    const g = ctx.createLinearGradient(0, S * 0.45, 0, S * 0.95);
+    g.addColorStop(0, `rgba(${dark},0)`); g.addColorStop(1, `rgba(${dark},0.24)`);
+    ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    edge(-dir * 2, 1.6, rim, power * 0.8, 'source-atop');
+    ctx.restore();
   }
 
   class SpritePlayer {
@@ -95,6 +135,25 @@
       this.onDone = null;
     }
     setChar(charId) { this.charId = charId; }
+    burn(kind, wait, last) { this.heat = { kind, t: -wait, last }; }
+    scorch(ctx, dt) {
+      const h = this.heat; if (!h) return;
+      h.t += dt; if (h.t < 0) return; if (h.t > h.last) { this.heat = null; return; }
+      const p = h.t / h.last, on = Math.min(1, p * 8) * Math.min(1, (1 - p) * 3), S = 384;
+      const [glow, hot, char] = { fire: ['255,96,10', '255,214,110', '46,10,4'], blue: ['20,110,255', '170,232,255', '4,12,52'], bolt: ['255,206,40', '255,255,230', '40,34,70'] }[h.kind];
+      const flick = h.kind === 'bolt' ? (Math.sin(h.t * 62) > 0 ? 1 : 0.35) : 0.72 + 0.28 * Math.sin(h.t * 31) * Math.sin(h.t * 17 + 1);
+      ctx.save(); ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = `rgba(${char},${(0.6 * on).toFixed(3)})`; ctx.fillRect(0, 0, S, S);
+      // 火光從下往上、一塊一塊晃動
+      const g = ctx.createLinearGradient(0, S, 0, S * 0.2);
+      g.addColorStop(0, `rgba(${hot},${(0.42 * on * flick).toFixed(3)})`); g.addColorStop(0.35, `rgba(${glow},${(0.2 * on * flick).toFixed(3)})`); g.addColorStop(1, `rgba(${glow},${(0.03 * on).toFixed(3)})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+      for (let i = 0; i < 5; i++) {
+        const x = S * (0.3 + 0.1 * i + 0.07 * Math.sin(h.t * 9 + i * 2)), y = S * (0.95 - ((h.t * 1.5 + i * 0.23) % 1) * 0.75), q = ctx.createRadialGradient(x, y, 0, x, y, 52);
+        q.addColorStop(0, `rgba(${hot},${(0.3 * on).toFixed(3)})`); q.addColorStop(1, `rgba(${glow},0)`); ctx.fillStyle = q; ctx.fillRect(x - 52, y - 52, 104, 104);
+      }
+      ctx.restore();
+    }
     play(moveId, { loop = false, holdLast = false, onDone = null } = {}) {
       this.moveId = moveId;
       this.frame = 0;
@@ -107,9 +166,11 @@
       const cv = this.cv;
       if (!cv) return;
       const ctx = cv.getContext('2d');
-      ctx.clearRect(0, 0, cv.width, cv.height);
       const entry = loadSheet(this.charId, this.moveId);
+      // 新招式還沒載好：保留上一格畫面，不清空，角色才不會消失
       if (!entry || !entry.ready) return;
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.imageSmoothingQuality = 'high';
       const m = entry.meta;
       this.frame += dt * m.fps;
       let idx = Math.floor(this.frame);
@@ -132,17 +193,22 @@
       const row = Math.floor(idx / m.cols);
       const frac = this.frame - Math.floor(this.frame);
       const nextIdx = this.loop ? ((idx + 1) % m.frames) : Math.min(m.frames - 1, idx + 1);
-      if (frac > 0.08 && nextIdx !== idx) {
+      // 待機動作幅度小，兩格之間柔和過渡；用 lighter 相加，兩格加起來永遠是 100%，不會忽明忽暗。
+      // 出招動作幅度大，直接播清楚的單格，避免疊影。
+      if (this.moveId === 'idle' && nextIdx !== idx) {
         ctx.save();
-        ctx.globalAlpha = 1 - frac * 0.55;
-        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, 0, 0, cv.width, cv.height);
+        ctx.globalAlpha = 1 - frac;
+        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
+        ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = frac;
         const nc = nextIdx % m.cols, nr = Math.floor(nextIdx / m.cols);
-        ctx.drawImage(entry.img, nc * m.fw, nr * m.fh, m.fw, m.fh, 0, 0, cv.width, cv.height);
+        ctx.drawImage(entry.img, nc * m.fw, nr * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
         ctx.restore();
       } else {
-        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, 0, 0, cv.width, cv.height);
+        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
       }
+      shade(cv, ctx, window.battleQuiz?.resolveArenaId());
+      this.scorch(ctx, dt);
     }
   }
 
@@ -330,8 +396,12 @@
     _startLoop() {
       cancelAnimationFrame(this.rafId);
       this.lastTs = performance.now();
+      let slow = 1 / 60, seen = 0;
       const loop = (now) => {
         const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTs) / 1000));
+        // 手機跑不動時，自動降低背景解析度，讓動作保持順
+        slow = slow * 0.97 + dt * 0.03;
+        if (++seen > 150 && slow > 1 / 40 && this.stageBg && (this.stageBg.maxScale || 3) > 1.5) { this.stageBg.maxScale = (this.stageBg.maxScale || 3) > 2 ? 2 : 1.5; this.stageBg.resize?.(); seen = 0; slow = 1 / 60; }
         this.lastTs = now;
         this.pSprite?.step(dt);
         this.mSprite?.step(dt);
@@ -486,6 +556,8 @@
         if (mv.lunge) { lf.classList.remove('lunge'); void lf.offsetWidth; lf.classList.add('lunge'); this._later(() => lf.classList.remove('lunge'), 680); }
         this.stageBg?.setCameraFocus(isFinisher ? -0.75 : -0.5, 0.08);
         this.vfx?.triggerSkill(mv.vfx, lf, rf, isFinisher ? 1750 : 1450);
+        const T = (isFinisher ? 1750 : 1450) / 1000, kind = st.fighter === 'megax' ? 'blue' : st.fighter === 'charizard' ? 'fire' : 'bolt';
+        if (!['emerald_slash', 'speed_dash'].includes(mv.vfx)) this.mSprite?.burn(kind, T * 0.3, T * 0.62);
         SFX.hit(st.fighter === 'megax', false);
         this.pSprite?.play(mv.sheet, { loop: false, onDone: willMega ? () => this._later(() => this._triggerMega(), 160) : null });
 

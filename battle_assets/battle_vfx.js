@@ -18,6 +18,10 @@
   const PLASMA = ['#071454', '#0b2492', '#103cc8', '#155ceb', '#1e7dff', '#309eff', '#52beff', '#7ad8ff', '#a4e8ff', '#caf4ff', '#e6fbff', '#ffffff'];
   const ELECTRIC = ['#f29e00', '#ffd92e', '#fff396', '#e8fbff', '#ffffff'];
   const AWAKEN = ['#24106e', '#4b2bc4', '#3f6bf0', '#38bdf8', '#7fdcff', '#c9f3ff', '#ffffff'];
+  // 真實火焰用的溫度色：外焰暗、內焰亮、焰心接近白
+  const REAL_FIRE = ['#2a0300', '#8f1400', '#dd3500', '#ff6a08', '#ffa21f', '#ffd35a', '#fff0b4', '#ffffff'];
+  const REAL_BLUE = ['#020a33', '#06228c', '#0b4be0', '#1482ff', '#3fbcff', '#94e6ff', '#dcf8ff', '#ffffff'];
+  const PLASMA_SLASH = ['#0b4be0', '#1e8bff', '#7ad8ff', '#f0fbff'];
   const DASH = ['#fff3a6', '#ffffff'];
   const SHADOW = ['#c98fff', '#9444f2', '#6423bd', '#3c1380', '#1f0a4a', '#0e0426'];
   const DUST = '#d6cfc2';
@@ -31,6 +35,7 @@
     fire_torrent: ['#ffd9a8', '#6b3a3c'],
     emerald_slash: ['#d2ffe0', '#2f5a4e'],
     blue_plasma_fire: ['#b4dcff', '#232c5c'],
+    azure_slash: ['#b4dcff', '#232c5c'],
     transform_burst: ['#b9d6ff', '#1c1a44'],
     psychic_telekinesis: ['#ecd0ff', '#3c2a66'],
     volt_rush: ['#fff0b8', '#4a5088'],
@@ -233,6 +238,41 @@ void main() {
   float f = uMode < 0.5 ? max(stream(p), burst(p)) : uMode < 1.5 ? pillar(p) : uMode < 2.5 ? ball(p) : tornado(p);
   if (f < -0.75) { gl_FragColor = vec4(0.0); return; }
 
+  if (uDetail > 1.5) {
+    // 真實火焰：火舌順著氣流拉長、內部有明暗流動、外圍半透明並發光
+    vec2 dir = uMode < 0.5 && uHead > 0.0 && length(uTo - uFrom) > 1.0 ? normalize(uTo - uFrom) : vec2(0.0, -1.0);
+    if (uMode < 0.5 && burst(p) > stream(p)) dir = vec2(0.0, -1.0);
+    vec2 g = vec2(dot(p, dir), dot(p, vec2(-dir.y, dir.x)));
+    float t = uAge;
+    vec2 warp = vec2(noise(vec3(g.x * 1.6 - t * 5.0, g.y * 2.6, t * 1.2 + uSeed)), noise(vec3(g.x * 1.6 - t * 5.0 + 19.0, g.y * 2.6 + 7.0, t * 1.2 + uSeed))) - 0.5;
+    vec2 h = g + warp * 0.55;
+    float lick = noise(vec3(h.x * 2.4 - t * 9.0, h.y * 6.5, t * 2.0 + uSeed)) * 0.5
+      + noise(vec3(h.x * 5.0 - t * 15.0, h.y * 13.0, t * 3.1 + uSeed)) * 0.3
+      + noise(vec3(h.x * 10.0 - t * 24.0, h.y * 24.0, t * 4.3 + uSeed)) * 0.2;
+    float core = 0.0;
+    if (uMode < 0.5 && uHead > 0.0 && uTail < 0.6) {
+      vec2 q = p - uFrom / uUnit; float len = max(length(uTo - uFrom) / uUnit, 0.01), s = dot(q, dir), v = dot(q, vec2(-dir.y, dir.x)) + warp.x * 0.16 * clamp(s, 0.0, 1.0);
+      if (dir.x != 0.0) core = exp(-v * v / (0.012 + 0.05 * clamp(s / len, 0.0, 1.0))) * smoothstep(-0.05, 0.12, s) * smoothstep(uHead * len, uHead * len - 0.6, s) * 0.62;
+    }
+    float d = f + (lick - 0.5) * 1.15 + core;
+    float vein = 1.0 - abs(2.0 * noise(vec3(h.x * 1.9 - t * 11.0, h.y * 8.5 + warp.x * 2.0, t * 1.7 + uSeed + 5.0)) - 1.0);
+    float body = smoothstep(-0.12, 0.62, d);
+    float heat = clamp(d * 0.44 + 0.14 + (vein - 0.45) * 0.34 * body + (lick - 0.5) * 0.3, 0.0, 1.0);
+    vec3 c = texture2D(uRamp, vec2(heat * 0.98 + 0.01, 0.5)).rgb;
+    float glow = pow(smoothstep(-0.75, 0.35, f), 2.2) * 0.3;
+    vec3 gc = texture2D(uRamp, vec2(0.36, 0.5)).rgb;
+    float o = body * (0.55 + 0.45 * smoothstep(0.12, 0.5, heat));
+    // 蓋在角色前面的火要透：中間看得到角色，火舌和邊緣比較實
+    float over = uSide > 0.0 ? 1.0 : 0.0, wrap = uMode < 0.5 ? smoothstep(0.0, 0.5, burst(p) + 0.1) : uMode < 1.5 ? 0.7 : uMode < 2.5 ? 0.35 : 0.8;
+    float hole = over * wrap * smoothstep(1.35, 0.25, length((p - (uMode < 0.5 ? uTo : uFrom) / uUnit) * vec2(1.0, 0.8) + (uMode < 0.5 ? vec2(0.0) : vec2(0.0, 0.9))));
+    c = mix(c, texture2D(uRamp, vec2(min(heat, 0.52) * 0.86, 0.5)).rgb, hole); // 角色身上的火用外焰的深色，不泛白
+    glow *= 1.0 - hole * 0.85;
+    o *= 1.0 - hole * (0.86 - 0.34 * smoothstep(0.62, 0.95, vein));
+    vec3 light = c * o * 1.12 + gc * glow * (1.0 - o);
+    gl_FragColor = vec4(min(light, vec3(1.0)) * uAlpha, clamp(max(o * mix(0.86, 0.42, over * wrap), glow * 0.4), 0.0, 1.0) * uAlpha);
+    return;
+  }
+
   float halo = pow(smoothstep(-0.75, 0.05, f), 2.0) * 0.34;
   vec3 col, outer;
   float solid, a;
@@ -363,10 +403,10 @@ void main() {
       gl.uniform2f(loc.uTo, f.to.x, f.to.y);
       const values = {
         uUnit: f.radius, uAge: f.age, uSeed: f.seed, uMode: f.mode, uHead: f.head, uTail: f.tail,
-        uImpact: f.impact, uPower: f.power, uAlpha: f.alpha, uDetail: f.detail ? 1 : 0, uSide: f.front ? 1 : -1,
+        uImpact: f.impact, uPower: f.power, uAlpha: f.alpha, uDetail: f.real ? 2 : f.detail ? 1 : 0, uSide: f.front ? 1 : -1,
       };
       Object.keys(values).forEach((name) => gl.uniform1f(loc[name], values[name]));
-      this._useRamp(f.colors);
+      this._useRamp(f.real || f.colors);
       [0, 0.36, 0.68, 1].forEach((t, i) => {
         gl.uniform3fv(loc[`uC${i}`], sampleColors(f.colors, f.colors.length === 4 ? i / 3 : t).map((c) => c / 255));
       });
@@ -542,6 +582,8 @@ void main() {
     }
     _addFlame(options) {
       const flame = { mode: 1, front: false, detail: false, alpha: 1, head: 0, tail: 0, impact: 0, power: 0, age: 0, seed: rand(0, 40), to: { x: 0, y: 0 }, update: null, ...options };
+      if (flame.colors === FIRE) flame.real = REAL_FIRE;
+      if (flame.colors === PLASMA) flame.real = REAL_BLUE;
       this.flames.push(flame);
       return flame;
     }
@@ -729,8 +771,10 @@ void main() {
         const layers = b.widest > 5 ? BOLT_LAYERS : BOLT_LAYERS_THIN, parts = reach < 1 ? [this._cut(b.parts[0], reach)] : b.parts;
         if (!b.paths || reach < 1 || thin < 1) b.paths = this._buildPaths(parts, layers, thin);
         const ctx = this._layer(b); ctx.save(); if (b.at) ctx.translate(b.at.x, b.at.y);
-        this._boltGlow(ctx, parts, thin); ctx.globalAlpha = 1;
-        b.paths.forEach(([path, color]) => { ctx.fillStyle = color; ctx.fill(path); });
+        this._boltGlow(ctx, parts, thin);
+        // 外層半透明、只有中心電芯是實的，看得到後面的角色
+        b.paths.forEach(([path, color], i) => { const q = i / Math.max(1, b.paths.length - 1); ctx.globalAlpha = b.front ? 0.2 + 0.72 * q * q : 1; ctx.fillStyle = color; ctx.fill(path); });
+        ctx.globalAlpha = 1;
         ctx.restore();
       }
     }
@@ -816,6 +860,16 @@ void main() {
         });
       }
     }
+    _smokeSprite(color) { // 柔邊煙霧，跟雷雲的分格圖分開存
+      this._smoke = this._smoke || new Map();
+      if (!this._smoke.has(color)) {
+        const rgb = hexToRgb(color).join(','), c = document.createElement('canvas'); c.width = c.height = 128;
+        const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+        for (let i = 0; i <= 10; i++) g.addColorStop(i / 10, `rgba(${rgb},${((1 - i / 10) ** 1.8 * 0.7).toFixed(3)})`);
+        x.fillStyle = g; x.fillRect(0, 0, 128, 128); this._smoke.set(color, c);
+      }
+      return this._smoke.get(color);
+    }
     _glowSprite(color) {
       let sprite = this.sprites.get(color); if (sprite) return sprite;
       const rgb = hexToRgb(color).join(','); sprite = document.createElement('canvas'); sprite.width = sprite.height = 128;
@@ -852,6 +906,15 @@ void main() {
       this.puffs = this._advance(this.puffs, dt);
       for (const s of this.puffs) {
         if (s.delay > 0) continue; const t = s.age / s.life; s.vx *= 1 - Math.min(1, 2.2 * dt); s.x += s.vx * dt; s.y += s.vy * dt;
+        if (s.tint !== STORM) {
+          const p = clamp01(t);
+          const c = this._layer(s), r = s.size + s.grow * p, img = this._smokeSprite(s.tint), fade = s.alpha * ramp(p, 0, 0.12) * (1 - ramp(p, 0.35, 1));
+          for (let n = 0; n < 4; n++) {
+            const a = s.variant * 2.1 + n * 1.7 + p * s.flip, d = r * (n ? 0.5 : 0), z = r * (n ? 1.5 : 2.1);
+            c.globalAlpha = clamp01(fade * (n ? 0.45 : 0.6)); c.drawImage(img, s.x + Math.cos(a) * d - z, s.y + Math.sin(a) * d * 0.6 - z * 0.8, z * 2, z * 1.6);
+          }
+          c.globalAlpha = 1; continue;
+        }
         const size = (s.size + s.grow * easeOut(t, 2)) * Math.min(1, 0.4 + t * 5), frame = Math.min(7, Math.floor(t * 8)), ctx = this._layer(s);
         ctx.save(); ctx.globalAlpha = s.alpha; ctx.translate(s.x, s.y); ctx.scale(s.flip, 1);
         ctx.drawImage(this._puffSprites(s.tint)[s.variant][frame], -size, -size, size * 2, size * 2); ctx.restore();
@@ -1014,6 +1077,26 @@ void main() {
       });
       this._flare(tx, ty, tr * 5, tr * 5, '#22c55e', 0.75, S * 0.28, S * 0.8);
       this._emit(S * 0.4, S * 0.85, 0.03, () => this._bit({ x: tx + spread(tr * 2.4), y: ty + spread(tr * 1.8), vx: spread(80) * tk, vy: rand(-110, -20) * tk, size: rand(4, 9) * tk, color: '#22c55e', shine: '#f2fff7', life: rand(0.3, 0.6), spin: sign() * rand(3, 8) }));
+    },    azure_slash({ caster, aim, targetEl, S }) {
+      const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);
+      this._gather(cx, cy, radius, k, S, PLASMA_SLASH.slice(1));
+      this._addPillar(caster, S, PLASMA, { up: [0, 0.12], down: [0.26, 0.5], alpha: 0.88 });
+      this._flare(cx, caster.floor, radius * 4.2, radius * 1.1, '#1e8bff', 0.9, 0, S * 0.5);
+      this._emit(S * CHARGE, S * 0.28, 0.012, (q) => { const across = spread(radius * 1.1), x = lerp(cx, aim.cx, q), y = lerp(cy, aim.cy, q) + across, length = radius * rand(1, 2); this._needle(x - Math.cos(heading) * length, y - Math.sin(heading) * length, x, y - across * 0.15, rand(4, 10) * k, LAYERS.azure, S * rand(0.09, 0.16)); });
+      const { cx: tx, cy: ty, radius: tr, k: tk } = aim, facing = Math.cos(heading) >= 0 ? 1 : -1;
+      [[0.28, 0.82 * facing, 1], [0.37, Math.PI - 0.82 * facing, 1.08]].forEach(([when, angle, size], stroke) => {
+        const [ax, ay] = [Math.cos(angle), Math.sin(angle)], bow = stroke ? -1 : 1;
+        [-1, 0, 1].forEach((lane) => this.ribbons.push({ delay: S * when + (lane + 1) * 0.014, age: 0, life: S * (0.86 - when), layers: [...LAYERS.azure, [0.12, '#ffffff']], edge: bow, front: true, build: (q) => { const head = easeOut(q / 0.16, 2), tail = ramp(q, 0.3, 1) ** 1.6 * 0.96; if (head - tail < 0.02) return []; const length = tr * (3.3 - Math.abs(lane) * 0.7) * size, width = tr * (lane ? 0.22 : 0.32) * (1 - ramp(q, 0.25, 1) * 0.75); return [Array.from({ length: 40 }, (_, n) => { const s = n / 39, t = lerp(tail, head, s) * 2 - 1, along = (t * length) / 2, across = lane * tr * 0.52 + bow * (1 - t * t) * length * 0.13; return { x: tx + ax * along - ay * across, y: ty + ay * along + ax * across, w: width * Math.sin(Math.PI * s ** 0.85) ** 1.25 }; })]; } }));
+        this._after(S * (when + 0.025), () => {
+          this._shake(stroke ? 12 : 8, k); this._hit(targetEl);
+          this._star(tx, ty, tr * (1.5 + stroke * 0.5), S * 0.2, { colors: PLASMA_SLASH, points: 18, front: false });
+          this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * (2.1 + stroke * 0.6), life: S * 0.3, k: tk, width: 8, layers: LAYERS.azure });
+          for (let i = 0; i < Math.round(26 * this.density); i++) { const a = angle + (Math.random() > 0.5 ? Math.PI : 0) + spread(1.9), v = rand(160, 620) * tk; this._bit({ x: tx + spread(tr), y: ty + spread(tr), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.6, gravity: 260 * tk, size: rand(5, 14) * tk, color: pick(['#0b4be0', '#1e8bff', '#1e8bff']), shine: pick(['#7ad8ff', '#f0fbff']), life: rand(0.35, 0.8), spin: sign() * rand(4, 12) }); }
+        });
+      });
+      this._addFlame({ mode: 0, front: true, colors: PLASMA, detail: true, to: { x: tx, y: ty }, from: { x: tx, y: ty }, radius: tr * 0.9, life: S, update: (f, p) => { f.impact = 0.85 * ramp(p, 0.36, 0.44) * (1 - ramp(p, 0.62, 0.92)); } });
+      this._flare(tx, ty, tr * 5, tr * 5, '#1e8bff', 0.75, S * 0.28, S * 0.8);
+      this._emit(S * 0.4, S * 0.85, 0.03, () => this._bit({ x: tx + spread(tr * 2.4), y: ty + spread(tr * 1.8), vx: spread(80) * tk, vy: rand(-110, -20) * tk, size: rand(4, 9) * tk, color: '#1e8bff', shine: '#f0fbff', life: rand(0.3, 0.6), spin: sign() * rand(3, 8) }));
     },
     blue_plasma_fire(ctx) {
       this._castTorrent(ctx, PLASMA, { detail: true, blast: 1.32, embers: ['#52beff', '#7ad8ff', '#a4e8ff', '#caf4ff', '#e6fbff', '#ffffff'] });
