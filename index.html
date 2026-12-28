@@ -13,6 +13,8 @@
 <meta name="theme-color" content="#1b1115" media="(prefers-color-scheme:dark)">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<link rel="stylesheet" href="battle_assets/stage_bg/battle-stage-bg.css">
+<link rel="stylesheet" href="battle_assets/battle_mode.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b1115);--ink:light-dark(#21161a,#f3e9ec);--sub:light-dark(#6d5a61,#b9a4ab);--line:light-dark(#dfd5d8,#432f37);--main:light-dark(#7a1f3d,#6a1b36);--link:light-dark(#7a1f3d,#f3a3bb);--hi:#ffe14d;--ok:light-dark(#1d5f8a,#8cc8ee)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -333,30 +335,38 @@ async function make(){const k=qs.kind,l=[];let p=pool();
   if(k=='mean')pick.forEach(q=>{const w=by[q.w],c=w.s[q.i].z,o=[c,...mix(w.s.filter(s=>s.z!=c).map(s=>s.z)).slice(0,2)];for(const x of mix(W)){if(o.length>3)break;const z=x.s[0].z;if(x!=w&&!o.includes(z))o.push(z)}q.o=mix(o)});
   Q=pick.length?{k,l:pick,n:0,ok:0,miss:[],a:null}:null}
 function ansOf(q){const w=by[q.w];return Q.k=='spell'?w.w:Q.k=='fill'?w.s[q.i].e.match(/\[(.+?)\]/)[1]:Q.k=='form'?w.f[q.i].e.match(/\[(.+?)\]/)[1]:w.s[q.i].z}
-function answer(v){if(Q.a!==null)return;const q=Q.l[Q.n],r=ansOf(q),ok=v.trim().toLowerCase()==r.toLowerCase();Q.a=v;Q.r=ok;
-  if(ok){Q.ok++;if(S.bad[q.w]&&qs.scope=='bad'){delete S.bad[q.w];saveS()}}else{Q.miss.push(q.w);S.bad[q.w]=(S.bad[q.w]||0)+1;saveS()}quiz()}
-async function begin(){Q=null;if(pool().length)try{$('quiz').innerHTML=WAIT;await make()}catch{$('quiz').innerHTML=FAIL;return}if($('v-quiz').hidden)return;quiz();first()}
+function answer(v,isTimeout=false){if(!Q||Q.a!==null)return;const q=Q.l[Q.n],r=ansOf(q),ok=!isTimeout&&v.trim().toLowerCase()==r.toLowerCase();Q.a=v;Q.r=ok;Q.timeout=isTimeout;
+  if(ok){Q.ok++;if(S.bad[q.w]&&qs.scope=='bad'){delete S.bad[q.w];saveS()}}else{Q.miss.push(q.w);S.bad[q.w]=(S.bad[q.w]||0)+1;saveS()}
+  const bRes=window.battleQuiz?.onAnswer(ok,isTimeout);if(bRes)Q.bMove=bRes.moveName;quiz()}
+async function begin(){Q=null;window.battleQuiz?.destroy();if(pool().length)try{$('quiz').innerHTML=WAIT;await make()}catch{$('quiz').innerHTML=FAIL;return}if($('v-quiz').hidden)return;if(Q)window.battleQuiz?.startSession(Q.k);quiz();first()}
 function quiz(){const el=$('quiz');
   if(Q&&Q.n<Q.l.length&&Q.l.some(q=>!by[q.w]?.a)){if(Q.l.some(q=>!by[q.w])){Q=null;return quiz()}el.innerHTML=WAIT;need(Q.l.map(q=>by[q.w])).then(quiz).catch(()=>el.innerHTML=FAIL);return}
-  if(!Q){const n=o=>Object.keys(S[o]).filter(w=>by[w]).length;if((qs.scope=='fav'||qs.scope=='bad')&&!n(qs.scope))qs.scope='today';
-    el.innerHTML=`<h1>測驗</h1><div class="qset"><fieldset><legend>題型</legend><div class="row" role="radiogroup">${KIND.map(k=>`<button class="btn" role="radio" aria-checked="${qs.kind==k[0]}" data-k="${k[0]}">${k[1]}</button>`).join('')}</div></fieldset>
+  if(!Q){window.battleQuiz?.destroy();const n=o=>Object.keys(S[o]).filter(w=>by[w]).length;if((qs.scope=='fav'||qs.scope=='bad')&&!n(qs.scope))qs.scope='today';
+    el.innerHTML=`<h1>測驗</h1><div class="qset">${window.battleQuiz?window.battleQuiz.renderSetupMarkup():''}<fieldset><legend>題型</legend><div class="row" role="radiogroup">${KIND.map(k=>`<button class="btn" role="radio" aria-checked="${qs.kind==k[0]}" data-k="${k[0]}">${k[1]}</button>`).join('')}</div></fieldset>
     <label><b style="display:block;margin-bottom:8px">範圍</b><select id="scope"><option value="today">今天的 20 字</option>${S.days.filter(x=>x.d!=dstr()).reverse().slice(0,30).map(x=>`<option value="day-${x.d}">${dzh(x.d)}的 20 字</option>`).join('')}${U.map(u=>`<option value="${u.id}">${uname(u.id)}</option>`).join('')}<option value="all">全部單字</option><option value="fav" ${n('fav')?'':'disabled'}>收藏（${n('fav')} 字）</option><option value="bad" ${n('bad')?'':'disabled'}>錯題（${n('bad')} 字）</option></select></label>
     <div><button class="btn main" id="go">開始，10 題</button></div><p class="sub">「看句子選意思」會把同一個字的其他意思放進選項，專門練一字多義。答錯的字會自動進錯題本。</p></div>`;
-    $('scope').value=qs.scope;if(!$('scope').value)$('scope').value=qs.scope='today';$('scope').onchange=e=>qs.scope=e.target.value;el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{qs.kind=b.dataset.k;quiz()});$('go').onclick=begin;return}
-  if(Q.n>=Q.l.length){const m=[...new Set(Q.miss)];el.innerHTML=`<h1>答對 ${Q.ok}／${Q.l.length} 題</h1>${m.length?`<p style="margin-top:10px">這幾個字再看一次，已經放進錯題本。</p><ul class="wl" style="margin-top:14px">${m.map(w=>li(by[w])).join('')}</ul>`:'<p style="margin-top:10px">全部答對。</p>'}<div class="row" style="margin-top:22px"><button class="btn main" id="again">再來 10 題</button><button class="btn" id="chg">換題型或範圍</button></div>`;
+    $('scope').value=qs.scope;if(!$('scope').value)$('scope').value=qs.scope='today';$('scope').onchange=e=>qs.scope=e.target.value;el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{qs.kind=b.dataset.k;quiz()});window.battleQuiz?.bindSetup(el,quiz);$('go').onclick=begin;return}
+  if(Q.n>=Q.l.length){const bHead=window.battleQuiz?.getResultHeadline()||'';window.battleQuiz?.destroy();const m=[...new Set(Q.miss)];el.innerHTML=`${bHead?`<p style="font-size:18px;font-weight:700;color:var(--main);margin-bottom:6px">${bHead}</p>`:''}<h1>答對 ${Q.ok}／${Q.l.length} 題</h1>${m.length?`<p style="margin-top:10px">這幾個字再看一次，已經放進錯題本。</p><ul class="wl" style="margin-top:14px">${m.map(w=>li(by[w])).join('')}</ul>`:'<p style="margin-top:10px">全部答對。</p>'}<div class="row" style="margin-top:22px"><button class="btn main" id="again">再來 10 題</button><button class="btn" id="chg">換題型或範圍</button></div>`;
     $('again').onclick=begin;$('chg').onclick=()=>{Q=null;quiz()};return}
   const q=Q.l[Q.n],w=by[q.w],I=ix(w),r=ansOf(q),d=Q.a!==null,k=Q.k,src=k=='form'?w.f[q.i]:k=='spell'?w.s[0]:w.s[q.i];
   const bl=E(src.e).replace(/\[(.+?)\]/,(m,x)=>d?`<mark>${x}</mark>`:`<span class="blank">${k=='fill'?x[0]+' '+'_ '.repeat(x.length-1):'　'}</span>`);
-  let h=`<div class="row" style="justify-content:space-between"><button id="quit" style="min-height:44px;color:var(--link)">結束測驗</button><span>${Q.n+1}／${Q.l.length}</span></div><div class="bar"><i style="width:${Q.n/Q.l.length*100}%"></i></div>`;
+  if(!el.querySelector('#qBody')){
+    el.innerHTML=`<div class="row" style="justify-content:space-between"><button id="quit" style="min-height:44px;color:var(--link)">結束測驗</button><span id="qProg">${Q.n+1}／${Q.l.length}</span></div><div id="bmHost"></div><div id="qBody"></div>`;
+    $('quit').onclick=()=>{window.battleQuiz?.destroy();Q=null;quiz()};
+  }
+  if($('qProg'))$('qProg').textContent=`${Q.n+1}／${Q.l.length}`;
+  window.battleQuiz?.mountInto($('bmHost'),k);
+  let h=window.battleQuiz?.prefs?.enabled?'':`<div class="bar"><i style="width:${Q.n/Q.l.length*100}%"></i></div>`;
   if(k=='mean')h+=`<p class="qt" lang="en">${E(src.e).replace(/\[(.+?)\]/,'<mark class="ask">$1</mark>')}</p><p class="qz sub">畫底線的字在這句是什麼意思？</p><div class="ops">${q.o.map((o,i)=>`<button data-i="${i}" ${d?'disabled':''} class="${d?o==r?'good':o==Q.a?'bad':'':''}">${E(o)}</button>`).join('')}</div>`;
   else{h+=k=='spell'?`<p class="qt"><button class="btn" data-h="${w.w}">${SP}&nbsp;再聽一次</button></p><p class="qz">${E(w.s.map(s=>s.z).slice(0,2).join('；'))}</p>`:k=='fill'?`<p class="qt" lang="en">${bl}</p><p class="qz">${E(src.t)}</p>`:`<p class="qt" lang="en">${bl}</p><p class="qz">${E(src.t)}</p><p class="qz">把 <b lang="en">${w.w}</b> 變成正確的詞性和字形</p>`;
     if(!d)h+=`<form class="typ" id="tf"><input type="text" id="ta" lang="en" aria-label="輸入答案" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn main">送出</button><button type="button" class="btn" id="idk">不知道</button></form>`}
-  if(d){const near=!Q.r&&k=='fill'&&Q.a.trim().toLowerCase()==w.w;h+=`<div class="ans"><h2>${Q.r?'答對了':near?'字對了，但這裡要寫成 ':k=='mean'?'答錯了':'答案是 '}${!Q.r&&k!='mean'?`<span lang="en">${E(r)}</span>`:''}</h2>${!Q.r&&k!='mean'&&Q.a?`<p>你寫的是 <span lang="en">${E(Q.a)}</span></p>`:''}${ex(w,k=='form'?I.fe(q.i):I.s(k=='spell'?0:q.i),src.e,src.t)}${src.n?`<p class="nt">${E(src.n)}</p>`:''}<div class="row" style="margin-top:14px"><button class="btn main" id="nx">${Q.n+1<Q.l.length?'下一題':'看結果'}</button><a href="#w-${w.w}">看 ${w.w} 的完整說明</a></div></div>`}
-  el.innerHTML=h;$('quit').onclick=()=>{Q=null;quiz()};
-  el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>answer(q.o[b.dataset.i]));
+  const bEnded=window.battleQuiz?.isBattleEnded();
+  if(d){const near=!Q.r&&k=='fill'&&Q.a.trim().toLowerCase()==w.w;h+=`<div class="ans"><h2>${Q.r?(Q.bMove?`答對了！使出「${Q.bMove}」`:'答對了'):Q.timeout?`時間到！答案是 `:near?'字對了，但這裡要寫成 ':k=='mean'?'答錯了':'答案是 '}${!Q.r&&(k!='mean'||Q.timeout)?`<span lang="en">${E(r)}</span>`:''}</h2>${!Q.r&&k!='mean'&&Q.a?`<p>你寫的是 <span lang="en">${E(Q.a)}</span></p>`:''}${ex(w,k=='form'?I.fe(q.i):I.s(k=='spell'?0:q.i),src.e,src.t)}${src.n?`<p class="nt">${E(src.n)}</p>`:''}<div class="row" style="margin-top:14px"><button class="btn main" id="nx">${(Q.n+1<Q.l.length&&!bEnded)?'下一題':'看結果'}</button><a href="#w-${w.w}">看 ${w.w} 的完整說明</a></div></div>`}
+  const qb=$('qBody');qb.innerHTML=h;
+  qb.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>answer(q.o[b.dataset.i]));
   if($('tf')){$('tf').onsubmit=e=>{e.preventDefault();if($('ta').value.trim())answer($('ta').value)};$('idk').onclick=()=>answer('')}
-  if($('nx')){$('nx').onclick=()=>{Q.n++;Q.a=null;quiz();first()};$('nx').focus({preventScroll:true});$('nx').scrollIntoView({block:'nearest'})}}
-function first(){if(!Q||Q.n>=Q.l.length||Q.a!==null)return;const q=Q.l[Q.n];if(Q.k=='spell')sayW(by[q.w]);$('ta')?.focus({preventScroll:true});scrollTo(0,0)}
+  if($('nx')){$('nx').onclick=()=>{if(bEnded){Q.n=Q.l.length;quiz();return}Q.n++;Q.a=null;Q.bMove='';Q.timeout=false;quiz();first()};$('nx').focus({preventScroll:true});$('nx').scrollIntoView({block:'nearest'})}}
+function first(){if(!Q||Q.n>=Q.l.length||Q.a!==null)return;const q=Q.l[Q.n];if(Q.k=='spell')sayW(by[q.w]);$('ta')?.focus({preventScroll:true});window.battleQuiz?.startQuestionTimer(Q.k,()=>answer('',true));scrollTo(0,0)}
 /* ---- 收藏 ---- */
 let sv='fav';
 function saved(){clr('saved');trail=null;const T=[['fav','收藏','在單字旁邊按「收藏」，就會出現在這裡。'],['bad','錯題','測驗答錯的字會自動放進來。用錯題範圍再考一次，答對就會移除。']],c=o=>W.filter(w=>S[o][w.w]),l=c(sv);
@@ -366,7 +376,7 @@ function saved(){clr('saved');trail=null;const T=[['fav','收藏','在單字旁�
 /* ---- 路由 ---- */
 function route(){auto=0;tok++;au.pause();done?.();const h=location.hash.slice(1)||'home',m=h.match(/^(unit|w|cards|day)-(.+)$/),v=m?{unit:'unit',w:'word',cards:'cards',day:'daily'}[m[1]]:['home','daily','phrases','quiz','saved'].includes(h)?h:'home';
   for(const x of['home','unit','daily','word','cards','phrases','quiz','saved'])$('v-'+x).hidden=x!=v;
-  if(v!='word')open1='';
+  if(v!='word')open1='';if(v!='quiz')window.battleQuiz?.destroy();
   document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.hash=='#'+(v=='daily'||trail&&v=='word'&&trail.l.some(w=>w.w==m[2])||h=='cards-today'||h.startsWith('cards-day')?'daily':m?'home':v));a.hidden=mode=='lite'&&'full'in a.dataset});
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==mode));
   if(/^(home|saved|phrases|quiz)$/.test(v))trail=null;if(v=='home')clr();
@@ -387,6 +397,14 @@ if('serviceWorker' in navigator){const sw=navigator.serviceWorker,had=!!sw.contr
   sw.addEventListener('controllerchange',()=>{if(!had)return;if(!touched&&Date.now()-t0<15000)return location.reload();
     document.addEventListener('visibilitychange',()=>{if(document.hidden)location.reload()},{once:true})});
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
+</script>
+<script src="battle_assets/battle_vfx.js"></script>
+<script src="battle_assets/battle_mode.js"></script>
+<script type="module">
+  import { BattleStageBG, ARENAS } from './battle_assets/stage_bg/battle-stage-bg.js';
+  window.BattleStageBG = BattleStageBG;
+  window.STAGE_ARENAS = ARENAS;
+  window.battleQuiz?.initStageBgIfReady();
 </script>
 </body>
 </html>

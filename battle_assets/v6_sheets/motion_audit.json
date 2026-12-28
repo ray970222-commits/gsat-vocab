@@ -1,0 +1,199 @@
+{
+  "pikachu": {
+    "idle": {
+      "frames": 36,
+      "min_diff": 0.0177,
+      "mean_diff": 0.03558,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "quick_attack": {
+      "frames": 56,
+      "min_diff": 0.01686,
+      "mean_diff": 0.05213,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "electro_ball": {
+      "frames": 36,
+      "min_diff": 0.00944,
+      "mean_diff": 0.06907,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "thunderbolt": {
+      "frames": 42,
+      "min_diff": 0.01066,
+      "mean_diff": 0.05539,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "finisher": {
+      "frames": 54,
+      "min_diff": 0.01636,
+      "mean_diff": 0.05328,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "hurt": {
+      "frames": 32,
+      "min_diff": 0.0126,
+      "mean_diff": 0.07821,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "ko": {
+      "frames": 36,
+      "min_diff": 0.01394,
+      "mean_diff": 0.05848,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    }
+  },
+  "charizard": {
+    "idle": {
+      "frames": 36,
+      "min_diff": 0.01114,
+      "mean_diff": 0.02875,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "dragon_claw": {
+      "frames": 42,
+      "min_diff": 0.00952,
+      "mean_diff": 0.04117,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "flamethrower": {
+      "frames": 42,
+      "min_diff": 0.00821,
+      "mean_diff": 0.02661,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "fire_blast": {
+      "frames": 36,
+      "min_diff": 0.00954,
+      "mean_diff": 0.02712,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "finisher": {
+      "frames": 42,
+      "min_diff": 0.00578,
+      "mean_diff": 0.02574,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "mega_evolve": {
+      "frames": 56,
+      "min_diff": 0.02278,
+      "mean_diff": 0.05066,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "hurt": {
+      "frames": 32,
+      "min_diff": 0.01053,
+      "mean_diff": 0.0686,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "ko": {
+      "frames": 36,
+      "min_diff": 0.0118,
+      "mean_diff": 0.05914,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    }
+  },
+  "megax": {
+    "idle": {
+      "frames": 36,
+      "min_diff": 0.00472,
+      "mean_diff": 0.01802,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "blue_claw": {
+      "frames": 42,
+      "min_diff": 0.01158,
+      "mean_diff": 0.04096,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "dragon_pulse": {
+      "frames": 42,
+      "min_diff": 0.01645,
+      "mean_diff": 0.05404,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "flare_blitz": {
+      "frames": 42,
+      "min_diff": 0.0093,
+      "mean_diff": 0.03111,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "finisher": {
+      "frames": 56,
+      "min_diff": 0.00676,
+      "mean_diff": 0.05255,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "hurt": {
+      "frames": 32,
+      "min_diff": 0.02431,
+      "mean_diff": 0.08327,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "ko": {
+      "frames": 36,
+      "min_diff": 0.01651,
+      "mean_diff": 0.06125,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    }
+  },
+  "mewtwo": {
+    "idle": {
+      "frames": 36,
+      "min_diff": 0.00083,
+      "mean_diff": 0.00979,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "psychic": {
+      "frames": 50,
+      "min_diff": 0.01242,
+      "mean_diff": 0.0384,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "finisher": {
+      "frames": 56,
+      "min_diff": 0.01192,
+      "mean_diff": 0.03154,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "hurt": {
+      "frames": 32,
+      "min_diff": 0.00991,
+      "mean_diff": 0.07724,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    },
+    "ko": {
+      "frames": 36,
+      "min_diff": 0.02156,
+      "mean_diff": 0.06885,
+      "zero_frozen_frames": true,
+      "border_clipped_pixels": 0
+    }
+  }
+}
