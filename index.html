@@ -339,7 +339,7 @@ function answer(v,isTimeout=false){if(!Q||Q.a!==null)return;const q=Q.l[Q.n],r=a
   if(ok){Q.ok++;if(S.bad[q.w]&&qs.scope=='bad'){delete S.bad[q.w];saveS()}}else{Q.miss.push(q.w);S.bad[q.w]=(S.bad[q.w]||0)+1;saveS()}
   const bRes=window.battleQuiz?.onAnswer(ok,isTimeout);if(bRes)Q.bMove=bRes.moveName;quiz()}
 async function begin(){Q=null;window.battleQuiz?.destroy();if(pool().length)try{$('quiz').innerHTML=WAIT;await make()}catch{$('quiz').innerHTML=FAIL;return}if($('v-quiz').hidden)return;if(Q)window.battleQuiz?.startSession(Q.k);quiz();first()}
-function quiz(){const el=$('quiz');
+function quiz(){const el=$('quiz'),fight=!!(Q&&Q.n<Q.l.length&&window.battleQuiz?.prefs?.enabled&&window.battleQuiz.state);el.classList.toggle('fight',fight);
   if(Q&&Q.n<Q.l.length&&Q.l.some(q=>!by[q.w]?.a)){if(Q.l.some(q=>!by[q.w])){Q=null;return quiz()}el.innerHTML=WAIT;need(Q.l.map(q=>by[q.w])).then(quiz).catch(()=>el.innerHTML=FAIL);return}
   if(!Q){window.battleQuiz?.destroy();const n=o=>Object.keys(S[o]).filter(w=>by[w]).length;if((qs.scope=='fav'||qs.scope=='bad')&&!n(qs.scope))qs.scope='today';
     el.innerHTML=`<h1>測驗</h1><div class="qset">${window.battleQuiz?window.battleQuiz.renderSetupMarkup():''}<fieldset><legend>題型</legend><div class="row" role="radiogroup">${KIND.map(k=>`<button class="btn" role="radio" aria-checked="${qs.kind==k[0]}" data-k="${k[0]}">${k[1]}</button>`).join('')}</div></fieldset>
@@ -351,21 +351,22 @@ function quiz(){const el=$('quiz');
   const q=Q.l[Q.n],w=by[q.w],I=ix(w),r=ansOf(q),d=Q.a!==null,k=Q.k,src=k=='form'?w.f[q.i]:k=='spell'?w.s[0]:w.s[q.i];
   const bl=E(src.e).replace(/\[(.+?)\]/,(m,x)=>d?`<mark>${x}</mark>`:`<span class="blank">${k=='fill'?x[0]+' '+'_ '.repeat(x.length-1):'　'}</span>`);
   if(!el.querySelector('#qBody')){
-    el.innerHTML=`<div class="row" style="justify-content:space-between"><button id="quit" style="min-height:44px;color:var(--link)">結束測驗</button><span id="qProg">${Q.n+1}／${Q.l.length}</span></div><div id="bmHost"></div><div id="qBody"></div>`;
+    el.innerHTML=`<div class="row bm-top" style="justify-content:space-between"><button id="quit" style="min-height:44px;color:var(--link)">結束測驗</button><span id="qProg">${Q.n+1}／${Q.l.length}</span></div><div id="bmHost"></div><div id="qBody"></div>`;
     $('quit').onclick=()=>{window.battleQuiz?.destroy();Q=null;quiz()};
   }
   if($('qProg'))$('qProg').textContent=`${Q.n+1}／${Q.l.length}`;
   window.battleQuiz?.mountInto($('bmHost'),k);
   let h=window.battleQuiz?.prefs?.enabled?'':`<div class="bar"><i style="width:${Q.n/Q.l.length*100}%"></i></div>`;
-  if(k=='mean')h+=`<p class="qt" lang="en">${E(src.e).replace(/\[(.+?)\]/,'<mark class="ask">$1</mark>')}</p><p class="qz sub">畫底線的字在這句是什麼意思？</p><div class="ops">${q.o.map((o,i)=>`<button data-i="${i}" ${d?'disabled':''} class="${d?o==r?'good':o==Q.a?'bad':'':''}">${E(o)}</button>`).join('')}</div>`;
+  if(k=='mean')h+=`<p class="qt" lang="en">${E(src.e).replace(/\[(.+?)\]/,'<mark class="ask">$1</mark>')}</p><p class="qz sub hint">畫底線的字在這句是什麼意思？</p><div class="ops">${q.o.map((o,i)=>`<button data-i="${i}" ${d?'disabled':''} class="${d?o==r?'good':o==Q.a?'bad':'':''}">${E(o)}</button>`).join('')}</div>`;
   else{h+=k=='spell'?`<p class="qt"><button class="btn" data-h="${w.w}">${SP}&nbsp;再聽一次</button></p><p class="qz">${E(w.s.map(s=>s.z).slice(0,2).join('；'))}</p>`:k=='fill'?`<p class="qt" lang="en">${bl}</p><p class="qz">${E(src.t)}</p>`:`<p class="qt" lang="en">${bl}</p><p class="qz">${E(src.t)}</p><p class="qz">把 <b lang="en">${w.w}</b> 變成正確的詞性和字形</p>`;
     if(!d)h+=`<form class="typ" id="tf"><input type="text" id="ta" lang="en" aria-label="輸入答案" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn main">送出</button><button type="button" class="btn" id="idk">不知道</button></form>`}
   const bEnded=window.battleQuiz?.isBattleEnded();
-  if(d){const near=!Q.r&&k=='fill'&&Q.a.trim().toLowerCase()==w.w;h+=`<div class="ans"><h2>${Q.r?(Q.bMove?`答對了！使出「${Q.bMove}」`:'答對了'):Q.timeout?`時間到！答案是 `:near?'字對了，但這裡要寫成 ':k=='mean'?'答錯了':'答案是 '}${!Q.r&&(k!='mean'||Q.timeout)?`<span lang="en">${E(r)}</span>`:''}</h2>${!Q.r&&k!='mean'&&Q.a?`<p>你寫的是 <span lang="en">${E(Q.a)}</span></p>`:''}${ex(w,k=='form'?I.fe(q.i):I.s(k=='spell'?0:q.i),src.e,src.t)}${src.n?`<p class="nt">${E(src.n)}</p>`:''}<div class="row" style="margin-top:14px"><button class="btn main" id="nx">${(Q.n+1<Q.l.length&&!bEnded)?'下一題':'看結果'}</button><a href="#w-${w.w}">看 ${w.w} 的完整說明</a></div></div>`}
-  const qb=$('qBody');qb.innerHTML=h;
+  if(d){const near=!Q.r&&k=='fill'&&Q.a.trim().toLowerCase()==w.w;const nx=`<button class="btn main" id="nx">${(Q.n+1<Q.l.length&&!bEnded)?'下一題':'看結果'}</button>`;if(fight)window.battleQuiz.showResult(`<div>${Q.r?'答對了':Q.timeout?'時間到':'答錯了'}<span>解說在選項下面</span></div>${nx}`);h+=`<div class="ans"><h2>${Q.r?(Q.bMove?`答對了！使出「${Q.bMove}」`:'答對了'):Q.timeout?`時間到！答案是 `:near?'字對了，但這裡要寫成 ':k=='mean'?'答錯了':'答案是 '}${!Q.r&&(k!='mean'||Q.timeout)?`<span lang="en">${E(r)}</span>`:''}</h2>${!Q.r&&k!='mean'&&Q.a?`<p>你寫的是 <span lang="en">${E(Q.a)}</span></p>`:''}${ex(w,k=='form'?I.fe(q.i):I.s(k=='spell'?0:q.i),src.e,src.t)}${src.n?`<p class="nt">${E(src.n)}</p>`:''}<div class="row" style="margin-top:14px">${fight?'':nx}<a href="#w-${w.w}">看 ${w.w} 的完整說明</a></div></div>`}
+  if(fight&&!d)window.battleQuiz.showResult('');
+  const qb=$('qBody');qb.innerHTML=h;if(fight&&!d)window.battleQuiz.fit(qb,k!='mean');
   qb.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>answer(q.o[b.dataset.i]));
   if($('tf')){$('tf').onsubmit=e=>{e.preventDefault();if($('ta').value.trim())answer($('ta').value)};$('idk').onclick=()=>answer('')}
-  if($('nx')){$('nx').onclick=()=>{if(bEnded){Q.n=Q.l.length;quiz();return}Q.n++;Q.a=null;Q.bMove='';Q.timeout=false;quiz();first()};$('nx').focus({preventScroll:true});$('nx').scrollIntoView({block:'nearest'})}}
+  if($('nx')){$('nx').onclick=()=>{if(bEnded){Q.n=Q.l.length;quiz();return}Q.n++;Q.a=null;Q.bMove='';Q.timeout=false;quiz();first()};$('nx').focus({preventScroll:true});if(fight)scrollTo(0,0);else $('nx').scrollIntoView({block:'nearest'})}}
 function first(){if(!Q||Q.n>=Q.l.length||Q.a!==null)return;const q=Q.l[Q.n];if(Q.k=='spell')sayW(by[q.w]);$('ta')?.focus({preventScroll:true});window.battleQuiz?.startQuestionTimer(Q.k,()=>answer('',true));scrollTo(0,0)}
 /* ---- 收藏 ---- */
 let sv='fav';
