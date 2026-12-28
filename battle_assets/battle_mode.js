@@ -59,7 +59,7 @@
   FIGHTERS.pikay = {
     name: '皮卡丘・噴火龍 Y', short: '皮卡丘 Y', sub: 'MEGA Y', icon: '🔥',
     moves: {
-      light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, dash: [190, 560, 660, 900], len: 1245, dmg: 18, pop: 'light', hint: '💨 強化衝撞' },
+      light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, stop: 0.05, dash: [190, 560, 710, 950], len: 1255, dmg: 18, pop: 'light', hint: '💨 強化衝撞' },
       med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 720], hit: 11, boom: 'boom', dmg: 26, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
       crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_beam', cast: [8, 1000], hit: 12, dmg: 34, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
       fin:   { name: '極焰電神雷鳴', sheet: 'strong', vfx: 'flame_dive', cast: [7, 1000], hit: 12, dmg: 56, pop: 'fire fin' },
@@ -340,6 +340,7 @@
       tone('sawtooth', isBlue ? 520 : 420, isBlue ? 160 : 120, 0.34, 0.11, 0.05);
       tone('sine', 160, 42, 0.38, 0.16, 0.15);
     },
+    thud() { tone('sine', 120, 45, 0.18, 0.14); noise(0.12, 0.08, 700, 160); },
     charge() { tone('sine', 180, 620, 0.9, 0.09); tone('triangle', 260, 880, 0.9, 0.05, 0.1); },
     mega() { [330, 440, 554, 659, 880].forEach((f, i) => tone('triangle', f, f * 1.04, 0.24, 0.1, i * 0.1)); },
   };
@@ -391,11 +392,51 @@
             <div class="bm-f-desc">撞擊・影子球・高速星星｜3 連擊進化成仙子伊布！</div></div>
           </button>
         </div>
+        <div class="bm-dl"><button type="button" class="btn" data-bm-dl>檢查對戰素材…</button><span data-bm-dlt role="status"></span></div>
 ` : ''}
       </fieldset>`;
     }
 
+    // 先把對戰素材存進手機，之後用行動數據玩就不用再下載
+    async _offline(btn, txt) {
+      if (!btn) return;
+      const box = btn.parentNode, sw = navigator.serviceWorker;
+      if (!sw || !window.caches) { box.hidden = true; return; }
+      if (this.dl) { this.dl.show = (t, off) => { txt.textContent = t; btn.disabled = off; btn.textContent = '下載中'; }; this.dl.show(this.dl.t, true); return; }
+      btn.disabled = true;
+      try {
+        const H = JSON.parse((await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/const H=(\{.*?\})/)[1]);
+        const base = new URL('./', location.href).href, all = Object.keys(H).filter((f) => /^(battle_assets\/(?!v6_sheets)|d\/|index\.|phrases)/.test(f));
+        const missing = async () => { const c = await caches.open('gsat-vocab'), has = new Set((await c.keys()).map((r) => r.url)); return all.filter((f) => !has.has(base + f + '?h=' + H[f])); };
+        const done = () => { btn.hidden = true; txt.textContent = '✓ 對戰素材已存在這台裝置，用行動數據玩不用再下載'; };
+        let need = await missing();
+        if (!need.length) return done();
+        btn.disabled = false; btn.textContent = '先下載對戰素材';
+        txt.textContent = need.length > all.length * 0.6 ? '約 37 MB，建議用 Wi-Fi' : `還有 ${need.length} 個檔案沒下載`;
+        btn.onclick = async () => {
+          const D = this.dl = { t: '', show: (t, off) => { txt.textContent = t; btn.disabled = off; } };
+          const say = (t, off = true) => { D.t = t; D.show(t, off); };
+          btn.textContent = '下載中'; say('準備中…');
+          navigator.storage?.persist?.().catch(() => {});
+          await sw.ready;
+          const c = await caches.open('gsat-vocab'), n = need.length; let ok = 0, bad = 0;
+          const work = async () => {
+            for (let f; (f = need.pop());) {
+              try { const u = base + f + '?h=' + H[f], r = await fetch(u); if (r.status !== 200) throw 0; await c.put(u, r); ok++; } catch (e) { bad++; }
+              say(`${Math.round((ok + bad) / n * 100)}%`);
+            }
+          };
+          await Promise.all([work(), work(), work(), work()]);
+          this.dl = null;
+          const b = document.querySelector('[data-bm-dl]'), t = document.querySelector('[data-bm-dlt]');
+          if (b) await this._offline(b, t);
+          if (bad && t) t.textContent = `有 ${bad} 個檔案沒下載成功，再按一次會接著下載`;
+        };
+      } catch (e) { box.hidden = true; }
+    }
+
     bindSetup(container, rerenderFn) {
+      this._offline(container.querySelector('[data-bm-dl]'), container.querySelector('[data-bm-dlt]'));
       container.querySelectorAll('[data-bm-on]').forEach((b) => {
         b.onclick = () => { this.prefs.enabled = b.dataset.bmOn === '1'; rerenderFn(); };
       });
@@ -456,7 +497,6 @@
         this.pSprite = new SpritePlayer(document.getElementById('bmPCanvas'), this.state.fighter);
         this.mSprite = new SpritePlayer(document.getElementById('bmMCanvas'), this.state.stage === 2 ? 'finalboss' : 'mewtwo');
         if (this.state.rage) this.mSprite.rest = 'rage';
-        if (this.state.pHp <= 0 && this.state.fighter === 'pikay') this.pSprite.setChar('pikachu');
         this.pSprite.play(this.state.pHp <= 0 ? 'ko' : 'idle', { loop: this.state.pHp > 0, holdLast: this.state.pHp <= 0 });
         this.mSprite.play(this.state.mHp <= 0 ? 'ko' : 'idle', { loop: this.state.mHp > 0, holdLast: this.state.mHp <= 0 });
 
@@ -623,10 +663,11 @@
       this._gem();
     }
 
-    // 玩家倒下。披風型態沒有倒地圖，所以解除進化、變回皮卡丘再倒下
+    // 玩家倒下。進化後用進化型態自己的倒地圖
     _faint() {
-      if (this.state?.fighter === 'pikay') this.pSprite?.setChar('pikachu');
-      this.pSprite?.play('ko', { holdLast: true });
+      // 披風皮卡丘：第 4 格肚皮著地，配落地聲和小震動
+      const thud = this.state?.fighter === 'pikay' ? (i) => { if (i === 3) { SFX.thud(); this.vfx?.triggerSkill('soft_impact', document.getElementById('bmRightF'), document.getElementById('bmLeftF'), 420); } } : null;
+      this.pSprite?.play('ko', { holdLast: true, onFrame: thud });
     }
     // 左上角的進化石：連對 0～3 題亮幾段；進化後一直滿著
     _gem() {
@@ -741,6 +782,7 @@
             if (mv.shot && i === mv.shot[1]) this._shoot(st.fighter, mv, lf, rf);
             if (i === mv.shock) { for (const s of [this.pSprite, this.mSprite]) if (s) s.hold = mv.stop; this.mSprite?.overlay(st.fighter, mv.boom); }
             if (i === mv.cast[0]) { this.vfx?.triggerSkill(mv.vfx, lf, rf, mv.cast[1]); SFX.hit(false, false); }
+            if (i === mv.hit && mv.stop && mv.shock === undefined) { for (const s of [this.pSprite, this.mSprite]) if (s) s.hold = mv.stop; if (this.pSprite) this.pSprite.mix = 0; } // 卡幀時直接停在撞擊那格，不要停在兩格淡接中間
             if (i === mv.hit) { if (mv.burn !== false && (tier !== 'light' || isFinisher)) this.mSprite?.burn(mv.burn || 'fire', 0, 0.8); land(); if (mv.boom && mv.shock === undefined) this.mSprite?.overlay(st.fighter, mv.boom); }
           } : null,
         });

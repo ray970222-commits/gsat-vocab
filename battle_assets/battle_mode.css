@@ -129,3 +129,5 @@
 /* 斬殺技蓄力時，背景壓暗（在角色後面） */
 .bm-dark{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity .45s ease;background:radial-gradient(ellipse at 60% 62%,rgba(24,6,48,.38) 20%,rgba(10,2,24,.86) 100%)}
 .bm-dark.on{opacity:1}
+
+.bm-dl{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px}.bm-dl [hidden]{display:none}.bm-dl[hidden]{display:none}
