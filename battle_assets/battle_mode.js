@@ -59,8 +59,8 @@
   FIGHTERS.pikay = {
     name: '皮卡丘・噴火龍 Y', short: '皮卡丘 Y', sub: 'MEGA Y', icon: '🔥',
     moves: {
-      light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, dash: [190, 560, 790, 1130], len: 1245, dmg: 18, pop: 'light', hint: '💨 強化衝撞' },
-      med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 950], hit: 11, dmg: 26, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
+      light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, dash: [190, 560, 660, 900], len: 1245, dmg: 18, pop: 'light', hint: '💨 強化衝撞' },
+      med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 950], hit: 11, boom: 'boom', dmg: 26, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
       crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_torrent', cast: [9, 1000], hit: 12, dmg: 34, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
       fin:   { name: '極焰電神雷鳴', sheet: 'strong', vfx: 'flame_dive', cast: [9, 1200], hit: 12, dmg: 56, pop: 'fire fin' },
     },
@@ -179,6 +179,14 @@
     }
     setChar(charId) { this.charId = charId; }
     burn(kind, wait, last) { this.heat = { kind, t: -wait, last }; }
+    // 疊一段爆炸圖在自己身上（不影響動作）
+    overlay(charId, moveId) { this.over = { e: loadSheet(charId, moveId), f: 0 }; }
+    drawOver(ctx, dt) {
+      const o = this.over, m = o?.e?.meta; if (!m || !o.e.ready) return;
+      o.f += dt * 1000 / m.dur[Math.min(m.frames - 1, Math.floor(o.f))];
+      const k = Math.floor(o.f); if (k >= m.frames) { this.over = null; return; }
+      ctx.drawImage(o.e.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
+    }
     scorch(ctx, dt) {
       const h = this.heat; if (!h) return;
       h.t += dt; if (h.t < 0) return; if (h.t > h.last) { this.heat = null; return; }
@@ -206,7 +214,7 @@
       this.loop = loop;
       this.holdLast = holdLast;
       this.onDone = onDone;
-      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = 0.16;
+      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : 0.03) : 0.16; // 披風皮卡丘的收招已經補過中間格
       loadSheet(this.charId, moveId);
     }
     step(dt) {
@@ -271,6 +279,7 @@
       const k = this.last.getContext('2d'); k.globalCompositeOperation = 'copy'; k.drawImage(cv, 0, 0);
       shade(cv, ctx, window.battleQuiz?.resolveArenaId());
       this.scorch(ctx, dt);
+      this.drawOver(ctx, dt);
     }
   }
 
@@ -398,7 +407,7 @@
         <div class="bm-wrap" id="bmWrap">
           <div class="bm-arena" id="bmArena">
             <div class="bm-hud">
-              <div id="bmPCard"><span><b id="bmPName">${f.name}</b> <i id="bmPHpN">${this.state.pHp}</i></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmPHpG" style="width:${pPct}%"></div><div class="bm-hp-fill" id="bmPHpF" style="width:${pPct}%"></div></div><span class="bm-mega-dots" id="bmMegaGauge"></span></div>
+              <div id="bmPCard"><span><b id="bmPName">${f.name}</b> <i id="bmPHpN">${this.state.pHp}</i></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmPHpG" style="width:${pPct}%"></div><div class="bm-hp-fill" id="bmPHpF" style="width:${pPct}%"></div></div><span class="bm-gem" id="bmMegaGauge" role="img"><i></i><i></i><i></i><i></i></span></div>
               <div><span><i id="bmMHpN">${this.state.mHp}</i> <b id="bmMName">${this.bossName}</b></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmMHpG" style="width:${mPct}%"></div><div class="bm-hp-fill" id="bmMHpF" style="width:${mPct}%"></div></div></div>
             </div>
             <div class="bm-dark" id="bmDark"></div>
@@ -579,18 +588,26 @@
       const mName = document.getElementById('bmMName'); if (mName) mName.textContent = this.bossName;
       const cs = document.getElementById('bmComboSlot');
       if (cs) cs.innerHTML = st.combo >= 2 ? `<div class="bm-combo${st.fighter === 'megax' ? ' megax' : ''}">${st.combo} 連擊 COMBO${st.megaDone && !st.megaPending ? '・' + MEGA[this.prefs.fighter].tag : ''}！</div>` : '';
-      const mgEl = document.getElementById('bmMegaGauge');
-      if (mgEl) {
-        mgEl.hidden = !MEGA[st.fighter];
-        mgEl.setAttribute('aria-label', `連對 ${Math.min(MEGA_COMBO, st.combo)} 題，連對 ${MEGA_COMBO} 題進化`);
-        mgEl.innerHTML = [0, 1, 2].map((i) => `<i class="${i < Math.min(MEGA_COMBO, st.combo) ? 'on' : ''}"></i>`).join('');
-      }
+      this._gem();
     }
 
     // 玩家倒下。披風型態沒有倒地圖，所以解除進化、變回皮卡丘再倒下
     _faint() {
       if (this.state?.fighter === 'pikay') this.pSprite?.setChar('pikachu');
       this.pSprite?.play('ko', { holdLast: true });
+    }
+    // 左上角的進化石：連對 0～3 題亮幾段；進化後一直滿著
+    _gem() {
+      const el = document.getElementById('bmMegaGauge'), st = this.state;
+      if (!el || !st) return;
+      const n = st.megaDone ? 3 : Math.min(MEGA_COMBO, st.combo), old = el.dataset.n;
+      el.classList.toggle('mega', st.megaDone && !st.megaPending);
+      if (old === String(n)) return;
+      el.dataset.n = n;
+      el.setAttribute('aria-label', st.megaDone ? '已進化' : `連對 ${n} 題，連對 ${MEGA_COMBO} 題進化`);
+      if (old === undefined) return;
+      const fx = n < old ? 'dim' : n === 3 ? 'full' : 'bump';
+      el.classList.remove('dim', 'full', 'bump'); void el.offsetWidth; el.classList.add(fx);
     }
     _triggerMega() {
       const st = this.state;
@@ -643,7 +660,7 @@
       if (!arena || !lf || !rf) return null;
 
       if (ok) {
-        st.combo++;
+        st.combo++; this._gem();
         const tier = this.ratio > 0.66 ? 'crit' : this.ratio > 0.33 ? 'med' : 'light';
         const f = FIGHTERS[st.fighter];
         const baseMv = f.moves[tier];
@@ -689,14 +706,14 @@
           // 特效和扣血跟著圖走，火球飛到、撞上去的那一格才算打中
           onFrame: mv.cast ? (i) => {
             if (i === mv.cast[0]) { this.vfx?.triggerSkill(mv.vfx, lf, rf, mv.cast[1]); SFX.hit(false, false); }
-            if (i === mv.hit) { if (tier !== 'light' || isFinisher) this.mSprite?.burn('fire', 0, 0.8); land(); }
+            if (i === mv.hit) { if (tier !== 'light' || isFinisher) this.mSprite?.burn('fire', 0, 0.8); land(); if (mv.boom) this.mSprite?.overlay(st.fighter, mv.boom); }
           } : null,
         });
         this._later(land, mv.cast ? 1500 : isFinisher ? 520 : 420); // 圖沒載到也能正常結算
         this._later(() => { arena.classList.remove('finisher-p'); this.stageBg?.setCameraFocus(0, 0); }, isFinisher ? 1500 : 1100);
         return { moveName: mv.name, ended: this.isBattleEnded() };
       } else {
-        st.combo = 0;
+        st.combo = 0; this._gem();
         if (st.stage === 2) return this._finalStrike(isTimeout, arena, lf, rf);
         const dmg = isTimeout ? 26 : 22;
         const isFinisher = (st.pHp - dmg <= 0);
