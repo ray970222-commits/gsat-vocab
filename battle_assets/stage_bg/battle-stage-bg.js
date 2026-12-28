@@ -719,6 +719,9 @@ export class BattleStageBG {
     this.resize();
     this._observer = new ResizeObserver(() => this.resize());
     this._observer.observe(this.stage);
+    this.seen = true;
+    this._view = window.IntersectionObserver && new IntersectionObserver((e) => { this.seen = e[e.length - 1].isIntersecting; });
+    this._view?.observe(this.stage); // 滑出畫面就先不畫
     this.lastTime = performance.now();
     this._frame = requestAnimationFrame(this._loop);
   }
@@ -771,7 +774,7 @@ export class BattleStageBG {
 
   resize() {
     const w = this.stage.clientWidth, h = this.stage.clientHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, this.maxScale || 3);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.maxScale || 2.25); // 2.25 倍肉眼看不出差別，比 3 倍少畫四成多
     if (!w || !h || (w === this.width && h === this.height && dpr === this.dpr)) return;
     this.width = w; this.height = h; this.dpr = dpr;
     for (const c of [this.canvas, this.front]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); c.getContext('2d').imageSmoothingQuality = 'high'; }
@@ -786,6 +789,7 @@ export class BattleStageBG {
     this.dead = true;
     cancelAnimationFrame(this._frame);
     this._observer.disconnect();
+    this._view?.disconnect();
     this.glCanvas.removeEventListener('webglcontextlost', this._onLost);
     this.glCanvas.removeEventListener('webglcontextrestored', this._onBack);
     this.gl?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -985,11 +989,12 @@ export class BattleStageBG {
 
   /* ==================== 主迴圈 ==================== */
   _loop(now) {
+    this._frame = requestAnimationFrame(this._loop);
+    if (!this.seen || now - this.lastTime < 1000 / (this.fps || 60) - 5) return;
     const calm = this._motion.matches;
     const dt = clamp((now - this.lastTime) / 1000, 0, 0.05) * (calm ? 0.35 : 1);
     this.lastTime = now;
     if (this.fit) this._update(dt, calm);
-    this._frame = requestAnimationFrame(this._loop);
   }
 
   _update(dt, calm = false) {

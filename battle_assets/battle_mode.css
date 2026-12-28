@@ -39,7 +39,7 @@
   transition:bottom .3s ease;
 }
 .bm-fighter .bm-shadow{position:absolute;bottom:-1%;left:50%;transform:translateX(-50%);width:92%;height:17%;border-radius:50%;background:radial-gradient(closest-side,rgba(8,4,14,.72),rgba(8,4,14,.42) 45%,rgba(8,4,14,0))}
-.bm-fighter canvas{position:relative;z-index:2;width:100%;height:100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.24))}
+.bm-fighter canvas{position:relative;z-index:2;width:100%;height:100%}
 .bm-fighter canvas.big{position:absolute;width:138.542%;height:129.167%;left:-9.375%;top:-26.042%;max-width:none}
 .bm-fighter.left{left:clamp(6px,4vw,38px)}
 .bm-fighter.right{right:clamp(6px,4vw,38px);bottom:14px}
