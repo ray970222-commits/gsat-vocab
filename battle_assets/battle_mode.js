@@ -57,7 +57,7 @@
   async function ensureManifest() {
     if (MANIFEST) return MANIFEST;
     try {
-      const r = await fetch(ASSET_BASE + 'v7_webp256/manifest.json');
+      const r = await fetch(ASSET_BASE + 'v8_webp/manifest.json');
       if (r.ok) MANIFEST = await r.json();
     } catch {}
     return MANIFEST;
@@ -68,6 +68,9 @@
     if (SHEET_CACHE[key]) return SHEET_CACHE[key];
     const meta = MANIFEST && MANIFEST[charId] && MANIFEST[charId][moveId];
     if (!meta) return null;
+    // 好幾招共用同一張圖時，只載入一次
+    const twin = Object.values(SHEET_CACHE).find((e) => e.meta.file === meta.file);
+    if (twin) { const e = { img: twin.img, meta, get ready() { return twin.ready; } }; SHEET_CACHE[key] = e; return e; }
     const img = new Image();
     img.src = ASSET_BASE + meta.file;
     const entry = { img, meta, ready: false };
@@ -132,6 +135,25 @@
       this.onDone = null;
     }
     setChar(charId) { this.charId = charId; }
+    burn(kind, wait, last) { this.heat = { kind, t: -wait, last }; }
+    scorch(ctx, dt) {
+      const h = this.heat; if (!h) return;
+      h.t += dt; if (h.t < 0) return; if (h.t > h.last) { this.heat = null; return; }
+      const p = h.t / h.last, on = Math.min(1, p * 8) * Math.min(1, (1 - p) * 3), S = 384;
+      const [glow, hot, char] = { fire: ['255,96,10', '255,214,110', '46,10,4'], blue: ['20,110,255', '170,232,255', '4,12,52'], bolt: ['255,206,40', '255,255,230', '40,34,70'] }[h.kind];
+      const flick = h.kind === 'bolt' ? (Math.sin(h.t * 62) > 0 ? 1 : 0.35) : 0.72 + 0.28 * Math.sin(h.t * 31) * Math.sin(h.t * 17 + 1);
+      ctx.save(); ctx.globalCompositeOperation = 'source-atop';
+      ctx.fillStyle = `rgba(${char},${(0.6 * on).toFixed(3)})`; ctx.fillRect(0, 0, S, S);
+      // 火光從下往上、一塊一塊晃動
+      const g = ctx.createLinearGradient(0, S, 0, S * 0.2);
+      g.addColorStop(0, `rgba(${hot},${(0.42 * on * flick).toFixed(3)})`); g.addColorStop(0.35, `rgba(${glow},${(0.2 * on * flick).toFixed(3)})`); g.addColorStop(1, `rgba(${glow},${(0.03 * on).toFixed(3)})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+      for (let i = 0; i < 5; i++) {
+        const x = S * (0.3 + 0.1 * i + 0.07 * Math.sin(h.t * 9 + i * 2)), y = S * (0.95 - ((h.t * 1.5 + i * 0.23) % 1) * 0.75), q = ctx.createRadialGradient(x, y, 0, x, y, 52);
+        q.addColorStop(0, `rgba(${hot},${(0.3 * on).toFixed(3)})`); q.addColorStop(1, `rgba(${glow},0)`); ctx.fillStyle = q; ctx.fillRect(x - 52, y - 52, 104, 104);
+      }
+      ctx.restore();
+    }
     play(moveId, { loop = false, holdLast = false, onDone = null } = {}) {
       this.moveId = moveId;
       this.frame = 0;
@@ -176,16 +198,17 @@
       if (this.moveId === 'idle' && nextIdx !== idx) {
         ctx.save();
         ctx.globalAlpha = 1 - frac;
-        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, 0, 0, cv.width, cv.height);
+        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = frac;
         const nc = nextIdx % m.cols, nr = Math.floor(nextIdx / m.cols);
-        ctx.drawImage(entry.img, nc * m.fw, nr * m.fh, m.fw, m.fh, 0, 0, cv.width, cv.height);
+        ctx.drawImage(entry.img, nc * m.fw, nr * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
         ctx.restore();
       } else {
-        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, 0, 0, cv.width, cv.height);
+        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
       }
       shade(cv, ctx, window.battleQuiz?.resolveArenaId());
+      this.scorch(ctx, dt);
     }
   }
 
@@ -533,6 +556,8 @@
         if (mv.lunge) { lf.classList.remove('lunge'); void lf.offsetWidth; lf.classList.add('lunge'); this._later(() => lf.classList.remove('lunge'), 680); }
         this.stageBg?.setCameraFocus(isFinisher ? -0.75 : -0.5, 0.08);
         this.vfx?.triggerSkill(mv.vfx, lf, rf, isFinisher ? 1750 : 1450);
+        const T = (isFinisher ? 1750 : 1450) / 1000, kind = st.fighter === 'megax' ? 'blue' : st.fighter === 'charizard' ? 'fire' : 'bolt';
+        if (!['emerald_slash', 'speed_dash'].includes(mv.vfx)) this.mSprite?.burn(kind, T * 0.3, T * 0.62);
         SFX.hit(st.fighter === 'megax', false);
         this.pSprite?.play(mv.sheet, { loop: false, onDone: willMega ? () => this._later(() => this._triggerMega(), 160) : null });
 

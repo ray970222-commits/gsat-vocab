@@ -262,8 +262,14 @@ void main() {
     float glow = pow(smoothstep(-0.75, 0.35, f), 2.2) * 0.3;
     vec3 gc = texture2D(uRamp, vec2(0.36, 0.5)).rgb;
     float o = body * (0.55 + 0.45 * smoothstep(0.12, 0.5, heat));
+    // 蓋在角色前面的火要透：中間看得到角色，火舌和邊緣比較實
+    float over = uSide > 0.0 ? 1.0 : 0.0, wrap = uMode < 0.5 ? smoothstep(0.0, 0.5, burst(p) + 0.1) : uMode < 1.5 ? 0.7 : uMode < 2.5 ? 0.35 : 0.8;
+    float hole = over * wrap * smoothstep(1.35, 0.25, length((p - (uMode < 0.5 ? uTo : uFrom) / uUnit) * vec2(1.0, 0.8) + (uMode < 0.5 ? vec2(0.0) : vec2(0.0, 0.9))));
+    c = mix(c, texture2D(uRamp, vec2(min(heat, 0.52) * 0.86, 0.5)).rgb, hole); // 角色身上的火用外焰的深色，不泛白
+    glow *= 1.0 - hole * 0.85;
+    o *= 1.0 - hole * (0.86 - 0.34 * smoothstep(0.62, 0.95, vein));
     vec3 light = c * o * 1.12 + gc * glow * (1.0 - o);
-    gl_FragColor = vec4(min(light, vec3(1.0)) * uAlpha, clamp(max(o * 0.86, glow * 0.4), 0.0, 1.0) * uAlpha);
+    gl_FragColor = vec4(min(light, vec3(1.0)) * uAlpha, clamp(max(o * mix(0.86, 0.42, over * wrap), glow * 0.4), 0.0, 1.0) * uAlpha);
     return;
   }
 
@@ -765,8 +771,10 @@ void main() {
         const layers = b.widest > 5 ? BOLT_LAYERS : BOLT_LAYERS_THIN, parts = reach < 1 ? [this._cut(b.parts[0], reach)] : b.parts;
         if (!b.paths || reach < 1 || thin < 1) b.paths = this._buildPaths(parts, layers, thin);
         const ctx = this._layer(b); ctx.save(); if (b.at) ctx.translate(b.at.x, b.at.y);
-        this._boltGlow(ctx, parts, thin); ctx.globalAlpha = 1;
-        b.paths.forEach(([path, color]) => { ctx.fillStyle = color; ctx.fill(path); });
+        this._boltGlow(ctx, parts, thin);
+        // 外層半透明、只有中心電芯是實的，看得到後面的角色
+        b.paths.forEach(([path, color], i) => { const q = i / Math.max(1, b.paths.length - 1); ctx.globalAlpha = b.front ? 0.2 + 0.72 * q * q : 1; ctx.fillStyle = color; ctx.fill(path); });
+        ctx.globalAlpha = 1;
         ctx.restore();
       }
     }
