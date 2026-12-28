@@ -133,6 +133,8 @@
       this.loop = true;
       this.holdLast = false;
       this.onDone = null;
+      [this.prev, this.last, this.tmp] = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = c.height = 384; return c; });
+      this.mix = 0;
     }
     setChar(charId) { this.charId = charId; }
     burn(kind, wait, last) { this.heat = { kind, t: -wait, last }; }
@@ -160,6 +162,7 @@
       this.loop = loop;
       this.holdLast = holdLast;
       this.onDone = onDone;
+      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1;
       loadSheet(this.charId, moveId);
     }
     step(dt) {
@@ -186,27 +189,26 @@
           this.onDone = null;
           this.play('idle', { loop: true });
           if (cb) cb();
-          idx = m.frames - 1;
+          return this.step(0);
         }
       }
-      const col = idx % m.cols;
-      const row = Math.floor(idx / m.cols);
-      const frac = this.frame - Math.floor(this.frame);
-      const nextIdx = this.loop ? ((idx + 1) % m.frames) : Math.min(m.frames - 1, idx + 1);
-      // 待機動作幅度小，兩格之間柔和過渡；用 lighter 相加，兩格加起來永遠是 100%，不會忽明忽暗。
-      // 出招動作幅度大，直接播清楚的單格，避免疊影。
-      if (this.moveId === 'idle' && nextIdx !== idx) {
-        ctx.save();
-        ctx.globalAlpha = 1 - frac;
-        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = frac;
-        const nc = nextIdx % m.cols, nr = Math.floor(nextIdx / m.cols);
-        ctx.drawImage(entry.img, nc * m.fw, nr * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
-        ctx.restore();
-      } else {
-        ctx.drawImage(entry.img, col * m.fw, row * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
+      this.clock = (this.clock || 0) + dt;
+      const draw = (k) => ctx.drawImage(entry.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
+      if (this.moveId === 'idle') {
+        // 待機固定用同一格，只做很輕的吸氣、吐氣（一次約 4 秒），腳底不動
+        const b = Math.sin(this.clock * (Math.PI * 2 / 4) + (this.charId === 'mewtwo' ? 1.9 : 0)), foot = m.oy + m.fh - 3;
+        ctx.save(); ctx.translate(192, foot); ctx.scale(1 - b * 0.004, 1 + b * 0.011); ctx.translate(-192, -foot);
+        draw(0); ctx.restore();
+      } else draw(idx);
+      // 換動作的瞬間，把上一個姿勢融接過來，不會硬切
+      if (this.mix > 0) {
+        const p = this.mix = Math.max(0, this.mix - dt / 0.16), t = this.tmp.getContext('2d');
+        t.globalCompositeOperation = 'copy'; t.globalAlpha = 1 - p; t.drawImage(cv, 0, 0);
+        t.globalCompositeOperation = 'lighter'; t.globalAlpha = p; t.drawImage(this.prev, 0, 0);
+        ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(this.tmp, 0, 0);
       }
+      // 記住沒打光的樣子，給下一次融接用
+      const k = this.last.getContext('2d'); k.globalCompositeOperation = 'copy'; k.drawImage(cv, 0, 0);
       shade(cv, ctx, window.battleQuiz?.resolveArenaId());
       this.scorch(ctx, dt);
     }
@@ -279,10 +281,7 @@
             <div class="bm-f-desc">龍爪・噴射火焰・烈焰旋渦｜3 連擊變身蒼藍超級噴火龍 X！</div></div>
           </button>
         </div>
-        <div class="bm-sc-mini" style="margin-top:10px" role="group" aria-label="選擇戰鬥場地">
-          <button type="button" data-bm-sc="auto" aria-pressed="${this.prefs.scene === 'auto'}">✨ 自動配景</button>
-          ${ARENA_LABELS.map(([id, lbl]) => `<button type="button" data-bm-sc="${id}" aria-pressed="${this.prefs.scene === id}">${lbl}</button>`).join('')}
-        </div>` : ''}
+` : ''}
       </fieldset>`;
     }
 
@@ -293,14 +292,15 @@
       container.querySelectorAll('[data-bm-f]').forEach((b) => {
         b.onclick = () => { this.prefs.fighter = b.dataset.bmF; rerenderFn(); };
       });
-      container.querySelectorAll('[data-bm-sc]').forEach((b) => {
-        b.onclick = () => { this.prefs.scene = b.dataset.bmSc; rerenderFn(); };
-      });
     }
 
     startSession(kind) {
       this.destroy();
       if (!this.prefs.enabled) { this.state = null; return; }
+      // 每一場隨機換場地，不會連續兩場一樣
+      const others = ARENA_LABELS.map(([id]) => id).filter((id) => id !== this.scene);
+      this.scene = others[Math.floor(Math.random() * others.length)];
+      this.height = 0;
       this.state = {
         fighter: this.prefs.fighter,
         pHp: P_MAX, mHp: M_MAX, combo: 0,
@@ -310,11 +310,7 @@
       ensureManifest().then(() => preloadFighter(this.prefs.fighter));
     }
 
-    resolveArenaId() {
-      if (this.prefs.scene !== 'auto') return this.prefs.scene;
-      if (this.state?.fighter === 'megax' || this.state?.fighter === 'charizard') return 'volcano';
-      return 'stadium';
-    }
+    resolveArenaId() { return this.scene || 'stadium'; }
 
     mountInto(hostEl, kind) {
       if (!this.prefs.enabled || !this.state || !hostEl) return;
@@ -328,32 +324,18 @@
       if (!shell) {
         hostEl.insertAdjacentHTML('afterbegin', `
         <div class="bm-wrap" id="bmWrap">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
-            <div class="bm-sc-mini" role="group" aria-label="切換動態場景">
-              ${ARENA_LABELS.map(([id, lbl]) => `<button type="button" data-bm-live="${id}">${lbl}</button>`).join('')}
+          <div class="bm-arena" id="bmArena">
+            <div class="bm-hud">
+              <div id="bmPCard"><span><b id="bmPName">${f.name}</b> <i id="bmPHpN">${this.state.pHp}</i></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmPHpG" style="width:${pPct}%"></div><div class="bm-hp-fill" id="bmPHpF" style="width:${pPct}%"></div></div><span class="bm-mega-dots" id="bmMegaGauge" ${this.prefs.fighter === 'charizard' ? '' : 'hidden'}></span></div>
+              <div><span><i id="bmMHpN">${this.state.mHp}</i> <b>超夢</b></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmMHpG" style="width:${mPct}%"></div><div class="bm-hp-fill" id="bmMHpF" style="width:${mPct}%"></div></div></div>
             </div>
+            <div id="bmComboSlot"></div>
+            <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas" width="384" height="384"></canvas></div>
+            <div class="bm-fighter right" id="bmRightF"><div class="bm-shadow"></div><canvas id="bmMCanvas" width="384" height="384"></canvas></div>
           </div>
-          <div class="bm-arena-shell">
-            <div class="bm-arena" id="bmArena">
-              <div id="bmComboSlot"></div>
-              <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas" width="384" height="384"></canvas></div>
-              <div class="bm-fighter right" id="bmRightF"><div class="bm-shadow"></div><canvas id="bmMCanvas" width="384" height="384"></canvas></div>
-            </div>
-          </div>
-          <div class="bm-hp-row">
-            <div class="bm-hp-card ${this.state.fighter === 'megax' ? 'megax' : ''}" id="bmPCard">
-              <div class="bm-hp-head"><span id="bmPName">${f.name} <small>${f.sub}</small></span><span id="bmPHpN">${this.state.pHp} / ${P_MAX}</span></div>
-              <div class="bm-hp-track"><div class="bm-hp-ghost" id="bmPHpG" style="width:${pPct}%"></div><div class="bm-hp-fill" id="bmPHpF" style="width:${pPct}%"></div></div>
-            </div>
-            <div class="bm-hp-card">
-              <div class="bm-hp-head"><span>超夢 <small>學測 BOSS</small></span><span id="bmMHpN">${this.state.mHp} / ${M_MAX}</span></div>
-              <div class="bm-hp-track"><div class="bm-hp-ghost" id="bmMHpG" style="width:${mPct}%"></div><div class="bm-hp-fill" id="bmMHpF" style="width:${mPct}%"></div></div>
-            </div>
-          </div>
-          <div class="bm-mega-gauge" id="bmMegaGauge" ${this.prefs.fighter === 'charizard' ? '' : 'hidden'}></div>
-          <div class="bm-timer">
-            <div class="bm-timer-meta"><span>倒數計時：<b id="bmTNum">${limit.toFixed(1)} 秒</b></span><span id="bmTHint" style="font-weight:700">${f.moves.crit.hint}</span></div>
-            <div class="bm-timer-track"><div class="bm-timer-fill" id="bmTFill"></div><div class="bm-timer-marks"><i style="left:33.33%"></i><i style="left:66.66%"></i></div></div>
+          <div class="bm-line">
+            <div class="bm-timer"><div class="bm-timer-fill" id="bmTFill"></div><i style="left:33.33%"></i><i style="left:66.66%"></i><p><span id="bmTHint">${f.moves.crit.hint}</span><b id="bmTNum">${limit} 秒</b></p></div>
+            <div id="bmResult" hidden></div>
           </div>
         </div>`);
 
@@ -367,13 +349,28 @@
         this.vfx = window.BattleVFXEngine ? new window.BattleVFXEngine(arena) : null;
         this.initStageBgIfReady();
 
-        hostEl.querySelectorAll('[data-bm-live]').forEach((b) => {
-          b.onclick = () => { this.prefs.scene = b.dataset.bmLive; this.applyArena(); };
-        });
         this._startLoop();
       }
       this.applyArena();
       this._updateUI();
+    }
+
+    // 答題前呼叫：把螢幕剩下的高度給對戰畫面。同一場只縮不放，畫面才不會忽大忽小
+    fit(bodyEl, typed) {
+      const arena = document.getElementById('bmArena');
+      if (!arena || !bodyEl) return;
+      bodyEl.classList.remove('tight');
+      const max = innerWidth > 700 ? 340 : 250, room = () => innerHeight - (bodyEl.getBoundingClientRect().bottom + scrollY - arena.offsetHeight) - 8;
+      let h = typed ? 132 : room();
+      if (!typed && h < 150) { bodyEl.classList.add('tight'); h = room(); }
+      h = Math.round(Math.max(typed ? 132 : 128, Math.min(max, h, this.height || max)));
+      if (Math.abs(h - (this.height || 0)) < 2) return;
+      this.height = h; arena.style.height = h + 'px';
+    }
+    // 倒數那一列在答題後變成結果和「下一題」
+    showResult(html) {
+      const r = document.getElementById('bmResult'), t = document.querySelector('.bm-timer');
+      if (!r || !t) return; r.hidden = !html; t.hidden = !!html; r.innerHTML = html || '';
     }
 
     initStageBgIfReady() {
@@ -390,7 +387,6 @@
       const lf = document.getElementById('bmLeftF'), rf = document.getElementById('bmRightF');
       if (lf) lf.style.bottom = id === 'canal' ? '22%' : '10px';
       if (rf) rf.style.bottom = id === 'canal' ? '22%' : '14px';
-      document.querySelectorAll('[data-bm-live]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.bmLive === id));
     }
 
     _startLoop() {
@@ -439,8 +435,8 @@
     _updateTimerUI(leftSec, r) {
       const f = FIGHTERS[this.state.fighter];
       const fill = document.getElementById('bmTFill'), num = document.getElementById('bmTNum'), hint = document.getElementById('bmTHint');
-      if (fill) { fill.style.width = (r * 100).toFixed(1) + '%'; fill.className = 'bm-timer-fill' + (r <= 0.33 ? ' danger' : r <= 0.66 ? ' mid' : ''); }
-      if (num) num.textContent = leftSec.toFixed(1) + ' 秒';
+      if (fill) { fill.style.transform = `scaleX(${r.toFixed(4)})`; fill.className = 'bm-timer-fill' + (r <= 0.33 ? ' danger' : r <= 0.66 ? ' mid' : ''); }
+      if (num) num.textContent = Math.ceil(leftSec) + ' 秒';
       if (hint) hint.textContent = r > 0.66 ? f.moves.crit.hint : r > 0.33 ? f.moves.med.hint : f.moves.light.hint;
     }
 
@@ -482,21 +478,19 @@
       const mf = document.getElementById('bmMHpF'), mg = document.getElementById('bmMHpG'), mn = document.getElementById('bmMHpN');
       if (pf) { pf.style.width = pPct + '%'; pf.className = 'bm-hp-fill' + (pPct <= 25 ? ' low' : pPct <= 55 ? ' warn' : ''); }
       if (pg) pg.style.width = pPct + '%';
-      if (pn) pn.textContent = `${Math.max(0, st.pHp)} / ${P_MAX}`;
+      if (pn) pn.textContent = Math.max(0, st.pHp);
       if (mf) { mf.style.width = mPct + '%'; mf.className = 'bm-hp-fill' + (mPct <= 25 ? ' low' : mPct <= 55 ? ' warn' : ''); }
       if (mg) mg.style.width = mPct + '%';
-      if (mn) mn.textContent = `${Math.max(0, st.mHp)} / ${M_MAX}`;
-      const pCard = document.getElementById('bmPCard'), pName = document.getElementById('bmPName');
-      if (pCard) pCard.className = 'bm-hp-card' + (st.fighter === 'megax' ? ' megax' : '');
-      if (pName) pName.innerHTML = `${f.name} <small>${f.sub}</small>`;
+      if (mn) mn.textContent = Math.max(0, st.mHp);
+      const pName = document.getElementById('bmPName');
+      if (pName) pName.textContent = f.name;
       const cs = document.getElementById('bmComboSlot');
       if (cs) cs.innerHTML = st.combo >= 2 ? `<div class="bm-combo${st.fighter === 'megax' ? ' megax' : ''}">${st.combo} 連擊 COMBO${st.fighter === 'megax' ? '・MEGA X' : ''}！</div>` : '';
       const mgEl = document.getElementById('bmMegaGauge');
       if (mgEl && this.prefs.fighter === 'charizard') {
-        mgEl.hidden = false;
-        mgEl.innerHTML = st.fighter === 'megax'
-          ? '<span style="color:#0ea5e9;font-weight:700">💎 已超級進化：超級噴火龍 X（蒼藍烈焰威力 UP！）</span>'
-          : `<span>超級進化充能（${MEGA_COMBO} 連擊進化成噴火龍 X）</span><span class="bm-mega-dots">${[0, 1, 2].map((i) => `<i class="${i < Math.min(MEGA_COMBO, st.combo) ? 'on' : ''}"></i>`).join('')}</span>`;
+mgEl.hidden = st.fighter === 'megax';
+        mgEl.setAttribute('aria-label', `連對 ${Math.min(MEGA_COMBO, st.combo)} 題，連對 ${MEGA_COMBO} 題進化`);
+        mgEl.innerHTML = [0, 1, 2].map((i) => `<i class="${i < Math.min(MEGA_COMBO, st.combo) ? 'on' : ''}"></i>`).join('');
       }
     }
 
