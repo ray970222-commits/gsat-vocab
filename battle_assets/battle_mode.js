@@ -134,6 +134,8 @@
     if (!MANIFEST) return;
     // 分批載入：先抓開打就會用到的，終結技、倒地、進化等前一批好了再抓
     const chars = [charId, 'mewtwo', MEGA[charId].to, 'finalboss'];
+    // 換角色時放掉上一隻的圖，手機記憶體才不會一直累積
+    for (const k of Object.keys(SHEET_CACHE)) if (!chars.some((c) => k.startsWith(c + '_'))) delete SHEET_CACHE[k];
     const late = (c, m) => c === MEGA[charId].to || c === 'finalboss' || m === 'finisher' || m === 'ko' || m === 'mega_evolve';
     const all = chars.flatMap((c) => Object.keys(MANIFEST[c] || {}).map((m) => [c, m]));
     const wait = all.filter(([c, m]) => !late(c, m)).sort((a, b) => (b[1] === 'idle') - (a[1] === 'idle')).map(([c, m]) => {
@@ -670,7 +672,7 @@
         if (G.flash) { SFX.mega(); this.vfx?.triggerSkill(G.skill || 'solar_flare', lf, null, 900); }
         this.stageBg?.burst();
         this._koStamp(G.stamp ? G.tag + '！' : G.tag + '!', G.stamp || (G.flash ? 'mega sun' : 'mega'));
-        this._pop(...(G.popAt || [26, 12]), '+20 HP', G.gain || '超級進化！', G.pop);
+        this._pop(...(G.popAt || [32, 15]), '+20 HP', G.gain || '超級進化！', G.pop);
       };
       // 皮卡丘：進化光芒爆發的那一格才放音效和閃光
       const evolve = () => this.pSprite?.play(G.sheet, { loop: false, onDone: done, onFrame: G.flash ? (i) => { if (i === G.flash) shine(); } : null });
