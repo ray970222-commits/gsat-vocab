@@ -33,9 +33,23 @@
     electric_orb: ['#fff0b8', '#4a5088'],
     speed_dash: ['#ffffff', '#8a8698'],
     fire_torrent: ['#ffd9a8', '#6b3a3c'],
+    fire_beam: ['#ffd9a8', '#6b3a3c'],
     emerald_slash: ['#d2ffe0', '#2f5a4e'],
     blue_plasma_fire: ['#b4dcff', '#232c5c'],
     azure_slash: ['#b4dcff', '#232c5c'],
+    shadow_slash: ['#ecd0ff', '#2a1c4a'],
+    soft_impact: ['#ffffff', '#8a7f8a'],
+    heavy_hit: ['#e6c8ff', '#1c1036'],
+    solar_flare: ['#ffe2b0', '#6b3a3c'],
+    solar_orb: ['#ffe2b0', '#6b3a3c'],
+    heat_tackle: ['#ffffff', '#8a7f7a'],
+    star_pop: ['#fff0b8', '#5a5270'],
+    shadow_pop: ['#dcc0ff', '#3a2c60'],
+    tackle_puff: ['#ffffff', '#8a7f7a'],
+    petal_pop: ['#ffdbe8', '#6a4660'],
+    moon_pop: ['#ffd9ee', '#453a68'],
+    ribbon_pop: ['#ffe6f0', '#7a6476'],
+    fairy_bloom: ['#ffd6e8', '#5e4668'],
     transform_burst: ['#b9d6ff', '#1c1a44'],
     psychic_telekinesis: ['#ecd0ff', '#3c2a66'],
     volt_rush: ['#fff0b8', '#4a5088'],
@@ -569,7 +583,7 @@ void main() {
     }
     _shake(power, k) {
       if (!this.options.shake) return;
-      const d = power * Math.max(k, 0.5);
+      const d = power * 0.6 * Math.max(k, 0.5);
       const moves = [[0, 0], [-1, 0.6], [0.9, -0.7], [-0.7, -0.5], [0.6, 0.4], [-0.3, 0.2], [0, 0]];
       this._animate(this.stage, moves.map(([x, y]) => ({ transform: `translate(${x * d}px, ${y * d}px)` })), 380);
     }
@@ -593,8 +607,8 @@ void main() {
         update: (f, p) => { f.power = ramp(p, up[0], up[1]) * (1 - ramp(p, down[0], down[1])); }, ...rest,
       });
     }
-    _flare(x, y, w, h, color, power, from, to, front = false) {
-      this.flares.push({ x, y, w, h, color, power, delay: from, age: 0, life: to - from, front });
+    _flare(x, y, w, h, color, power, from, to, front = false, shrink = 0) {
+      this.flares.push({ x, y, w, h, color, power, delay: from, age: 0, life: to - from, front, shrink });
     }
     _gather(x, y, radius, k, S, colors, end = CHARGE) {
       this._emit(0, S * end * 0.82, 0.02, () => {
@@ -609,6 +623,14 @@ void main() {
         const a = rand(angle[0], angle[1]), v = rand(speed[0], speed[1]) * k;
         this._bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gravity: gravity * k, drag: 2.4, size: rand(size[0], size[1]) * k, color: pick(colors), life: rand(life[0], life[1]), ...rest });
       }
+    }
+    _softPop({ aim, targetEl, S }, colors, glow, count, shake, petals = 0) {
+      const { cx, cy, radius: r, k, floor } = aim;
+      this._shake(shake, k); this._hit(targetEl);
+      this._flare(cx, cy, r * 3.6, r * 3.6, glow, 0.45, 0, S * 0.4);
+      this._ring({ x: cx, y: floor, from: r * 0.4, to: r * 1.9, life: S * 0.36, k, width: 6, layers: makeLayers(colors, 4, 1.3, 0.3) });
+      this._burstBits(cx, cy, count, k, colors, { speed: [160, 480], life: [0.25, 0.55], size: [2, 6] });
+      if (petals) this._emit(S * 0.05, S * petals, 0.06, () => this._bit({ x: cx + spread(r * 2.6), y: cy - r * rand(0.2, 1.1), vx: spread(60) * k, vy: rand(30, 90) * k, size: rand(3, 6) * k, color: pick(colors), life: rand(0.4, 0.7), spin: sign() * rand(2, 5) }));
     }
     _puff(x, y, k, tint, options = {}) {
       this.puffs.push({ x, y, vx: 0, vy: -20 * k, size: 34 * k, grow: 40 * k, alpha: 0.8, life: 0.7, front: true, variant: Math.floor(rand(0, 3)), flip: sign(), tint, age: 0, ...options });
@@ -658,13 +680,31 @@ void main() {
         this._bolt({ make: () => this._zigzag(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(b) * r1, cy + Math.sin(b) * r1, rand(4.5, 8) * k, 0.24, 4), life: rand(0.08, 0.16), front: Math.random() > 0.35 });
       }
     }
-    _skyStrike(at, S, width = 30) {
-      this._bolt({ make: () => this._zigzag(at.cx + at.radius * 0.6, -20, at.cx, at.floor, width * at.k, 0.15, 6, 2), grow: 0.06, life: S * 0.26 });
-      this._star(at.cx, at.cy, at.radius * 1.9, S * 0.2);
+    _skyStrike(at, S, width = 17) {
+      this._bolt({ make: () => this._zigzag(at.cx + at.radius * 0.6, -20, at.cx + at.radius * 0.35, at.floor, width * at.k, 0.15, 6, 2), grow: 0.06, life: S * 0.26, front: false });
+      this._impact(at.cx, at.cy, at.radius * 1.9, S, ELECTRIC, 34);
       this._flare(at.cx, at.floor, at.radius * 5.4, at.radius * 1.5, '#ffd92e', 1, 0, S * 0.42);
-      this._burstBits(at.cx, at.cy, 22, at.k, ELECTRIC);
+      this._burstBits(at.cx, at.cy, 16, at.k, ELECTRIC);
     }
     _star(x, y, r, life, options = {}) { this.stars.push({ x, y, r, life, age: 0, seed: rand(0, TAU), points: 44, colors: ELECTRIC, front: true, ...options }); }
+    // 飛行球的光尾：沿路留下一顆顆會縮小、變淡的柔光，連起來就是由粗到細的尾巴
+    _tail(orb, r, from, to, outer, inner, move) {
+      this._emit(from, to, 0.01, () => { if (move) move(); [[2.5, outer, 0.4], [1.3, inner, 0.55]].forEach(([size, color, power]) => this._flare(orb.x, orb.y, r * size, r * size, color, power, 0, 0.24, true, 0.9)); });
+    }
+    // 命中：大光芒放在角色後面，前面只閃一下小小的十字光，不蓋住被打的角色
+    _impact(x, y, r, S, colors, points = 26) {
+      this._star(x, y, r, S * 0.24, { colors, points, front: false, alpha: 0.8 });
+      this._star(x, y, r * 0.38, 0.09, { colors, points: 8, cross: true, seed: 0, alpha: 0.85 });
+    }
+    // 爪痕：三道細長、外緣半透明的弧線。reveal＝劃出來的時間，之後從尾端慢慢收掉
+    _claw({ cx, cy, radius: r }, angle, bow, { delay = 0, life, layers, size = 1, width = 0.17, reveal = 0.16 }) {
+      const [ax, ay] = [Math.cos(angle), Math.sin(angle)];
+      [-1, 0, 1].forEach((lane) => this.ribbons.push({ delay: delay + (lane + 1) * 0.014, age: 0, life, layers, edge: bow, sheer: true, front: true, build: (q) => {
+        const head = easeOut(q / reveal, 2), tail = ramp(q, 0.2, 0.9) ** 1.4 * 0.97; if (head - tail < 0.02) return [];
+        const length = r * (3 - Math.abs(lane) * 0.7) * size, w = r * width * (lane ? 0.7 : 1) * (1 - ramp(q, 0.2, 0.9) * 0.75);
+        return [Array.from({ length: 40 }, (_, n) => { const s = n / 39, t = lerp(tail, head, s) * 2 - 1, along = (t * length) / 2, across = lane * r * 0.58 + bow * (1 - t * t) * length * 0.13; return { x: cx + ax * along - ay * across, y: cy + ay * along + ax * across, w: w * Math.sin(Math.PI * s ** 0.85) ** 1.25 }; })];
+      } }));
+    }
     _ring(options) { this.rings.push({ ratio: 0.27, rot: 0, width: 11, layers: LAYERS.violet, split: true, delay: 0, age: 0, k: 1, ...options }); }
     _loop(now) {
       const elapsed = Math.max(now - this.lastTime, 0) / 1000, dt = Math.min(elapsed, 0.05);
@@ -771,15 +811,15 @@ void main() {
         const layers = b.widest > 5 ? BOLT_LAYERS : BOLT_LAYERS_THIN, parts = reach < 1 ? [this._cut(b.parts[0], reach)] : b.parts;
         if (!b.paths || reach < 1 || thin < 1) b.paths = this._buildPaths(parts, layers, thin);
         const ctx = this._layer(b); ctx.save(); if (b.at) ctx.translate(b.at.x, b.at.y);
-        this._boltGlow(ctx, parts, thin);
+        this._boltGlow(ctx, parts, thin, b.front);
         // 外層半透明、只有中心電芯是實的，看得到後面的角色
         b.paths.forEach(([path, color], i) => { const q = i / Math.max(1, b.paths.length - 1); ctx.globalAlpha = b.front ? 0.2 + 0.72 * q * q : 1; ctx.fillStyle = color; ctx.fill(path); });
         ctx.globalAlpha = 1;
         ctx.restore();
       }
     }
-    _boltGlow(ctx, parts, thin) {
-      const glow = this._glowSprite('#ffe45c'); ctx.globalAlpha = 0.32;
+    _boltGlow(ctx, parts, thin, front) {
+      const glow = this._glowSprite('#ffe45c'); ctx.globalAlpha = front ? 0.17 : 0.32;
       for (const spine of parts) {
         const size = Math.max(...spine.map((p) => p.w)) * 6 * thin; if (size < 8) continue;
         for (let i = 1; i < spine.length; i++) {
@@ -800,7 +840,9 @@ void main() {
           for (const run of this._splitByDepth(spine)) {
             const ctx = run.back || !r.front ? this.backCtx : this.frontCtx;
             ctx.globalAlpha = r.alpha === undefined ? 1 : r.alpha;
-            r.layers.forEach(([scale, color]) => {
+            const base = ctx.globalAlpha;
+            r.layers.forEach(([scale, color], i) => {
+              if (r.sheer) ctx.globalAlpha = base * (0.16 + 0.7 * (i / (r.layers.length - 1)) ** 2);
               ctx.fillStyle = color; ctx.beginPath();
               const shift = r.edge ? (r.layers[0][0] - scale) * 0.42 * r.edge : 0;
               this._traceSpine(ctx, run.points, scale, shift); ctx.fill();
@@ -835,7 +877,7 @@ void main() {
         s.colors.forEach((color, i) => g.addColorStop(1 - i / (s.colors.length - 1) * 0.82, color));
         const middle = s.colors[Math.floor(s.colors.length / 2)];
         for (const [scale, fill, alpha, turn] of [[1.1, middle, 0.5, 0], [1, g, 0.92, 0], [0.6, middle, 0.6, 0.11]]) {
-          ctx.globalAlpha = alpha; ctx.fillStyle = fill; ctx.beginPath();
+          ctx.globalAlpha = alpha * (s.alpha || 1); ctx.fillStyle = fill; ctx.beginPath();
           for (let i = 0; i < s.points * 2; i++) {
             const a = s.seed + turn + (i / (s.points * 2)) * TAU;
             const long = s.cross ? (i % 4 === 0 ? 1 : 0.32) : 0.6 + 0.4 * Math.abs(Math.sin(i * 5.7 + s.seed * 5));
@@ -879,7 +921,7 @@ void main() {
     }
     _drawFlares(dt) {
       this.flares = this._advance(this.flares, dt);
-      for (const f of this.flares) { if (f.delay > 0) continue; const t = f.age / f.life, ctx = this._layer(f); ctx.globalAlpha = clamp01(f.power * Math.min(1, t * 8, (1 - t) * 3)); ctx.drawImage(this._glowSprite(f.color), f.x - f.w / 2, f.y - f.h / 2, f.w, f.h); }
+      for (const f of this.flares) { if (f.delay > 0) continue; const t = f.age / f.life, ctx = this._layer(f); ctx.globalAlpha = clamp01(f.power * Math.min(1, t * 8, (1 - t) * 3)); const z = 1 - (f.shrink || 0) * t; ctx.drawImage(this._glowSprite(f.color), f.x - f.w * z / 2, f.y - f.h * z / 2, f.w * z, f.h * z); }
     }
     _puffSprites(tint) {
       let sheet = this.sprites.get(tint); if (sheet) return sheet;
@@ -966,23 +1008,24 @@ void main() {
         ctx.closePath(); ctx.fill(); ctx.stroke();
       }
     }
-    _castTorrent({ caster, aim, targetEl, S }, colors, { detail, blast, embers }) {
+    _castTorrent({ caster, aim, targetEl, S }, colors, { detail, blast, embers, drop = 0 }) {
       const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);
-      const mouth = { x: cx + Math.cos(heading) * radius * 0.66, y: cy + Math.sin(heading) * radius * 0.66 - radius * 0.12 };
+      const mouth = { x: cx + Math.cos(heading) * radius * 0.66, y: cy + Math.sin(heading) * radius * 0.66 + radius * (drop - 0.12) };
       const main = sampleColors(colors, 0.38), glow = `#${main.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
       this._gather(mouth.x, mouth.y, radius, k, S, embers);
-      this._addPillar(caster, S, colors, { detail, size: 0.94 });
-      this._flare(cx, caster.floor, radius * 4.4, radius * 1.2, glow, 0.8, 0, S * 0.95);
+      this._flare(cx, caster.floor, radius * 4, radius * 1.1, glow, 0.8, 0, S * 0.95);
       this._addFlame({ mode: 2, front: true, detail, colors, from: mouth, radius, life: S * 0.24, update: (f, p) => { f.power = 0.42 * ramp(p, 0.1, 0.66) * (1 - ramp(p, 0.72, 1)); } });
-      this._addFlame({ mode: 0, front: true, detail, colors, from: mouth, to: { x: aim.cx, y: aim.cy }, radius, life: S, update: (f, p) => { f.head = clamp01((p - CHARGE) / (HIT - CHARGE)) * 1.02; f.tail = clamp01((p - RELEASE) / 0.12) * 1.15; f.impact = ramp(p, HIT - 0.02, HIT + 0.07) * (1 - ramp(p, RELEASE, 0.99)) * (aim.radius / radius) * blast; } });
-      this._emit(S * CHARGE, S * RELEASE, 0.03, () => { const t = Math.random(); this._burstBits(lerp(mouth.x, aim.cx, t), lerp(mouth.y, aim.cy, t) + spread(radius * 0.7 * t), 1, k, embers, { angle: [heading - 0.7, heading + 0.7], gravity: -300, size: [2, 8] }); });
+      this._addFlame({ mode: 0, front: true, detail, colors, from: mouth, to: { x: aim.cx - Math.cos(heading) * aim.radius * 0.6, y: aim.cy }, radius: radius * 0.72, life: S, update: (f, p) => { f.head = clamp01((p - CHARGE) / (HIT - CHARGE)) * 1.02; f.tail = clamp01((p - 0.58) / 0.14) * 1.15; } });
+      // 打中後的大火燒在角色後面，角色的輪廓才看得清楚
+      this._addFlame({ mode: 0, detail, colors, from: { x: aim.cx, y: aim.cy }, to: { x: aim.cx, y: aim.cy + aim.radius * 0.3 }, radius: aim.radius * 0.86, life: S, update: (f, p) => { f.impact = blast * ramp(p, HIT - 0.02, HIT + 0.07) * (1 - ramp(p, 0.6, 0.92)); } });
+      this._emit(S * CHARGE, S * 0.6, 0.03, () => { const t = Math.random(); this._burstBits(lerp(mouth.x, aim.cx, t), lerp(mouth.y, aim.cy, t) + spread(radius * 0.7 * t), 1, k, embers, { angle: [heading - 0.7, heading + 0.7], gravity: -300, size: [2, 8] }); });
       this._after(S * HIT, () => {
-        this._shake(detail ? 11 : 8, k); this._hit(targetEl);
-        this._burstBits(aim.cx, aim.cy, detail ? 40 : 26, aim.k, embers, { speed: [220, 720], life: [0.3, 0.7] });
-        this._ring({ x: aim.cx, y: aim.floor, from: aim.radius * 0.4, to: aim.radius * 2.7, life: S * 0.28, k: aim.k, width: 9, layers: makeLayers(colors, 4, 1.3, 0.3) });
+        this._shake(detail ? 11 : 8, k); this._hit(targetEl); this._impact(aim.cx, aim.cy, aim.radius * 1.5, S, colors === FIRE ? FIRE : PLASMA_SLASH, 22);
+        this._burstBits(aim.cx, aim.cy, detail ? 26 : 20, aim.k, embers, { speed: [220, 720], life: [0.3, 0.7] });
+        this._ring({ x: aim.cx, y: aim.floor, from: aim.radius * 0.4, to: aim.radius * 2.4, life: S * 0.28, k: aim.k, width: 9, layers: makeLayers(colors, 4, 1.3, 0.3) });
         this._flare(aim.cx, aim.floor, aim.radius * 5.4, aim.radius * 1.5, glow, 1, 0, S * 0.6);
       });
-      this._emit(S * HIT, S * 0.86, detail ? 0.014 : 0.024, () => this._burstBits(aim.cx + spread(aim.radius * 2.2), aim.floor - Math.random() * aim.radius, 1, aim.k, embers, { angle: [-Math.PI * 0.72, -Math.PI * 0.28], speed: [120, 420], gravity: -160, life: [0.35, 0.8], size: [2, 7] }));
+      this._emit(S * HIT, S * 0.78, 0.028, () => this._burstBits(aim.cx + spread(aim.radius * 2.2), aim.floor - Math.random() * aim.radius, 1, aim.k, embers, { angle: [-Math.PI * 0.72, -Math.PI * 0.28], speed: [120, 420], gravity: -160, life: [0.35, 0.8], size: [2, 7] }));
     }
   }
 
@@ -991,19 +1034,19 @@ void main() {
     electric_bolt({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);
       this._gather(cx, cy, radius, k, S, ELECTRIC);
-      this._emit(0, S * 0.8, 0.05, () => this._crackle(caster, 2));
+      this._emit(0, S * 0.7, 0.06, () => this._crackle(caster, 1));
       this._flare(cx, cy, radius * 5, radius * 5, '#ffd92e', 0.6, 0, S * 0.85);
       this._after(S * CHARGE, () => {
         const release = S * (RELEASE - CHARGE);
-        this._star(cx, cy, radius * 2.1, S * 0.2, { front: false });
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * TAU + spread(0.4);
-          this._bolt({ make: () => { const angle = a + spread(0.35), reach = radius * rand(1.45, 2.3); return this._zigzag(cx + Math.cos(angle) * radius * 0.6, cy + Math.sin(angle) * radius * 0.6, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, 9.5 * k, 0.22, 4, 1); }, delay: rand(0, 0.06), life: release * rand(0.75, 1), front: Math.sin(a) > -0.2 });
+        this._star(cx, cy, radius * 1.7, S * 0.2, { front: false, alpha: 0.8 });
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * TAU + spread(0.4);
+          this._bolt({ make: () => { const angle = a + spread(0.35), reach = radius * rand(1.2, 1.7); return this._zigzag(cx + Math.cos(angle) * radius * 0.6, cy + Math.sin(angle) * radius * 0.6, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, 6.5 * k, 0.22, 4, 1); }, delay: rand(0, 0.06), life: release * rand(0.75, 1), front: Math.sin(a) > -0.2 });
         }
-        [0, -1, 1].forEach((lane) => this._bolt({ make: () => this._zigzag(cx + Math.cos(heading) * radius * 0.55, cy + Math.sin(heading) * radius * 0.55 + lane * radius * 0.3, aim.cx + spread(aim.radius * 0.6), aim.cy + lane * aim.radius * 0.3 + spread(aim.radius * 0.4), (lane ? 11 : 22) * k, lane ? 0.17 : 0.12, lane ? 7 : 6, lane ? 1 : 2), grow: S * (HIT - CHARGE) - (lane ? 0.02 : 0), delay: lane ? 0.02 : 0, life: release }));
+        [0, -1, 1].forEach((lane) => this._bolt({ make: () => this._zigzag(cx + Math.cos(heading) * radius * 0.55, cy + Math.sin(heading) * radius * 0.55 + lane * radius * 0.3, aim.cx - Math.cos(heading) * aim.radius * 0.5 + spread(aim.radius * 0.3), aim.cy + lane * aim.radius * 0.3 + spread(aim.radius * 0.4), (lane ? 7 : 14) * k, lane ? 0.17 : 0.12, lane ? 7 : 6, lane ? 1 : 2), grow: S * (HIT - CHARGE) - (lane ? 0.02 : 0), delay: lane ? 0.02 : 0, life: release * 0.8 }));
       });
-      this._after(S * HIT, () => { this._shake(12, k); this._hit(targetEl); this._skyStrike(aim, S); });
-      this._emit(S * HIT, S * 0.88, 0.05, () => { this._crackle(aim, 2); this._burstBits(aim.cx, aim.cy, 2, aim.k, ELECTRIC, { life: [0.18, 0.4], size: [2, 6] }); });
+      this._after(S * HIT, () => { this._shake(11, k); this._hit(targetEl); this._skyStrike(aim, S); });
+      this._emit(S * HIT, S * 0.8, 0.06, () => { this._crackle(aim, 1, 1.12); this._burstBits(aim.cx, aim.cy, 2, aim.k, ELECTRIC, { life: [0.18, 0.4], size: [2, 6] }); });
     },
     electric_orb({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, dir = aim.cx >= cx ? 1 : -1;
@@ -1012,25 +1055,25 @@ void main() {
       const orb = { ...start }, travel = (p) => ramp(p, CHARGE, HIT) * 0.35 + clamp01((p - CHARGE) / (HIT - CHARGE)) * 0.65;
       this._gather(start.x, start.y, radius, k, S, ELECTRIC);
       this._flare(start.x, start.y, radius * 4, radius * 4, '#ffd92e', 0.75, 0, S * 0.22);
-      this._addFlame({ mode: 2, detail: true, colors: ELECTRIC, from: orb, radius, life: S * (HIT + 0.02), update: (f, q) => { const p = q * (HIT + 0.02); Object.assign(orb, path(travel(p))); f.front = p > CHARGE; f.power = 0.6 * ramp(p, 0.01, CHARGE) * (1 + Math.sin(f.age * 40) * 0.04); } });
+      this._addFlame({ mode: 2, detail: true, colors: ELECTRIC, from: orb, radius, life: S * (HIT + 0.02), update: (f, q) => { const p = q * (HIT + 0.02); Object.assign(orb, path(travel(p))); f.front = p > CHARGE; f.power = 0.46 * ramp(p, 0.01, CHARGE) * (1 + Math.sin(f.age * 40) * 0.04); } });
       for (let i = 0; i < 3; i++) {
         const tilt = (i / 3) * Math.PI;
-        this._bolt({ at: orb, life: S * HIT, front: i !== 1, make: (q) => { const grow = ramp(q * HIT, 0.01, CHARGE), spin = this.clock * 11 + i * 2.1; return [this._kink(Array.from({ length: 7 }, (_, n) => { const a = spin + n * 0.42, [ex, ey] = [Math.cos(a) * radius * 0.95 * grow, Math.sin(a) * radius * 0.34 * grow]; return { x: ex * Math.cos(tilt) - ey * Math.sin(tilt), y: ex * Math.sin(tilt) + ey * Math.cos(tilt), w: 6.5 * k * Math.sin((Math.PI * (n + 0.4)) / 7) }; }), 7 * k)]; } });
+        this._bolt({ at: orb, life: S * HIT, front: i !== 1, make: (q) => { const grow = ramp(q * HIT, 0.01, CHARGE), spin = this.clock * 11 + i * 2.1; return [this._kink(Array.from({ length: 7 }, (_, n) => { const a = spin + n * 0.42, [ex, ey] = [Math.cos(a) * radius * 0.72 * grow, Math.sin(a) * radius * 0.26 * grow]; return { x: ex * Math.cos(tilt) - ey * Math.sin(tilt), y: ex * Math.sin(tilt) + ey * Math.cos(tilt), w: 4.5 * k * Math.sin((Math.PI * (n + 0.4)) / 7) }; }), 7 * k)]; } });
       }
-      this.ribbons.push({ delay: S * CHARGE, age: 0, life: S * (HIT - CHARGE + 0.1), layers: BOLT_LAYERS, front: true, build: (q) => { const p = CHARGE + q * (HIT - CHARGE + 0.1), head = travel(p), tail = travel(p - 0.085); if (head - tail < 0.01) return []; return [Array.from({ length: 12 }, (_, i) => ({ ...path(lerp(tail, head, i / 11)), w: radius * 0.5 * (i / 11) ** 1.4 }))]; } });
-      this._emit(S * CHARGE, S * HIT, 0.012, () => { this._burstBits(orb.x, orb.y, 2, k, ['#ffd92e', '#fff396', '#e8fbff', '#9fe8ff'], { speed: [40, 240], life: [0.2, 0.45], size: [2, 7] }); if (Math.random() < 0.4) this._crackle({ cx: orb.x, cy: orb.y, radius: radius * 0.6, k }, 1); });
+      this._tail(orb, radius * 0.72, S * CHARGE, S * HIT, '#ffc21f', '#fff3a6');
+      this._emit(S * CHARGE, S * HIT, 0.02, () => { this._burstBits(orb.x, orb.y, 1, k, ['#ffd92e', '#fff396', '#e8fbff', '#9fe8ff'], { speed: [40, 240], life: [0.2, 0.45], size: [2, 7] }); if (Math.random() < 0.4) this._crackle({ cx: orb.x, cy: orb.y, radius: radius * 0.6, k }, 1); });
       this._after(S * HIT, () => {
         const { cx: tx, cy: ty, radius: tr, k: tk } = aim;
-        this._shake(12, k); this._hit(targetEl); this._star(tx, ty, tr * 2.4, S * 0.24);
-        this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * 2.8, life: S * 0.3, k: tk, layers: makeLayers(ELECTRIC, 5, 1.3, 0.3) });
+        this._shake(9, k); this._hit(targetEl); this._impact(tx, ty, tr * 1.7, S, ELECTRIC, 30);
+        this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * 2.3, life: S * 0.3, k: tk, layers: makeLayers(ELECTRIC, 5, 1.3, 0.3) });
         this._flare(tx, aim.floor, tr * 5.4, tr * 1.5, '#ffd92e', 1, 0, S * 0.5); this._flare(tx, ty, tr * 5, tr * 5, '#ffd92e', 0.7, 0, S * 0.5);
-        this._burstBits(tx, ty, 34, tk, ELECTRIC, { speed: [200, 640] });
-        for (let i = 0; i < 9; i++) {
-          const meridian = i < 5, base = (i / 5) * Math.PI, latitude = (i - 6.5) * 0.42;
-          [false, true].forEach((back) => this._bolt({ life: S * rand(0.36, 0.46), front: !back, make: (q) => { const r = tr * lerp(0.7, 1.5, easeOut(q * 2.4)), turn = base + this.clock * 2.2; return [this._kink(Array.from({ length: 8 }, (_, n) => { const s = n / 7, jitter = 1 + spread(0.1), w = 7 * tk * (0.35 + Math.sin(Math.PI * s)); if (meridian) { const side = Math.cos(turn) * (back ? -1 : 1); return { x: tx + Math.sin(Math.PI * s) * side * r * jitter, y: ty - Math.cos(Math.PI * s) * r * jitter, w }; } const ring = Math.cos(latitude) * r * jitter; return { x: tx - Math.cos(Math.PI * s) * ring, y: ty + Math.sin(latitude) * r + Math.sin(Math.PI * s) * ring * (back ? -0.22 : 0.22), w }; }), 7 * tk)]; } }));
+        this._burstBits(tx, ty, 20, tk, ELECTRIC, { speed: [200, 640] });
+        for (let i = 0; i < 5; i++) {
+          const meridian = i < 3, base = (i / 3) * Math.PI, latitude = (i - 3.5) * 0.7;
+          [false, true].forEach((back) => this._bolt({ life: S * rand(0.26, 0.34), front: !back, make: (q) => { const r = tr * lerp(0.7, 1.35, easeOut(q * 2.4)), turn = base + this.clock * 2.2; return [this._kink(Array.from({ length: 8 }, (_, n) => { const s = n / 7, jitter = 1 + spread(0.1), w = 4.2 * tk * (0.35 + Math.sin(Math.PI * s)); if (meridian) { const side = Math.cos(turn) * (back ? -1 : 1); return { x: tx + Math.sin(Math.PI * s) * side * r * jitter, y: ty - Math.cos(Math.PI * s) * r * jitter, w }; } const ring = Math.cos(latitude) * r * jitter; return { x: tx - Math.cos(Math.PI * s) * ring, y: ty + Math.sin(latitude) * r + Math.sin(Math.PI * s) * ring * (back ? -0.22 : 0.22), w }; }), 5 * tk)]; } }));
         }
       });
-      this._emit(S * HIT, S * 0.88, 0.045, () => { this._crackle(aim, 2, 1.15); this._burstBits(aim.cx, aim.cy, 2, aim.k, ELECTRIC, { life: [0.18, 0.4], size: [2, 6] }); });
+      this._emit(S * HIT, S * 0.76, 0.07, () => { this._crackle(aim, 1, 1.15); this._burstBits(aim.cx, aim.cy, 2, aim.k, ELECTRIC, { life: [0.18, 0.4], size: [2, 6] }); });
     },
     speed_dash({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k, floor } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx), [ux, uy] = [Math.cos(heading), Math.sin(heading)];
@@ -1038,68 +1081,151 @@ void main() {
       this._gather(cx, cy, radius, k, S, ['#ffffff', '#fff3a6', '#ffe27a']);
       this._flare(cx, cy, radius * 3.6, radius * 3.6, '#fff3a6', 0.7, 0, S * 0.26);
       this._emit(S * 0.05, S * 0.24, 0.03, () => this._puff(cx - ux * radius * 0.4 + spread(radius), floor, k, DUST, { vx: -ux * rand(90, 260) * k, vy: rand(-40, -10) * k, size: rand(14, 26) * k, grow: rand(20, 40) * k, life: rand(0.35, 0.6), front: Math.random() > 0.4 }));
-      this._emit(S * CHARGE, S * 0.42, 0.011, (q) => { const p = lerp(CHARGE, 0.42, q), across = spread(radius * 2), center = 1 - Math.abs(across) / radius, head = front(p) * rand(0.75, 1) + radius * 0.3, length = radius * rand(1.2, 2.6) * (0.6 + center), [x1, y1] = point(Math.max(-radius * 0.6, head - length), across), [x2, y2] = point(head, across * 0.86); this._needle(x1, y1, x2, y2, rand(3, 9) * k * (0.5 + center), LAYERS.dash, S * rand(0.1, 0.2), { front: Math.random() > 0.35 }); });
-      [-0.55, 0.02, 0.6].forEach((lane, i) => this.ribbons.push({ delay: S * CHARGE, age: 0, life: S * 0.42, layers: i === 1 ? LAYERS.dash : [[1.2, '#fff3a6'], [0.6, '#ffffff']], alpha: 0.72, front: i !== 0, build: (q) => { const p = CHARGE + q * 0.42, head = front(p), tail = gap * ramp(p, HIT - 0.02, 0.56) - radius * 0.4 * (1 - q); if (head - tail < 4) return []; return [Array.from({ length: 30 }, (_, n) => { const s = n / 29, along = lerp(tail, head, s), wave = Math.sin(along / radius * 1.7 - p * 40 + i) * radius * 0.08, [x, y] = point(along, lane * radius * (1 - s * 0.3) + wave); return { x, y, w: (i === 1 ? 26 : 12) * k * Math.sin(Math.PI * s ** 1.6) * (1 - ramp(q, 0.55, 1)) }; })]; } }));
-      [1, 0.62].forEach((scale, i) => this.ribbons.push({ delay: S * CHARGE, age: 0, life: S * (HIT - CHARGE), layers: LAYERS.dash, front: true, build: (q) => { const head = front(CHARGE + q * (HIT - CHARGE)) + radius * (0.55 - i * 0.3); return [Array.from({ length: 31 }, (_, n) => { const s = (n / 30) * 2 - 1, [x, y] = point(head - s * s * radius * 1.15 * scale, s * radius * 0.95 * scale); return { x, y, w: 17 * k * (1 - s * s) ** 0.8 * scale }; })]; } }));
+      this._emit(S * CHARGE, S * 0.42, 0.022, (q) => { const p = lerp(CHARGE, 0.42, q), across = spread(radius * 2), center = 1 - Math.abs(across) / radius, head = front(p) * rand(0.75, 1) + radius * 0.3, length = radius * rand(1.2, 2.6) * (0.6 + center), [x1, y1] = point(Math.max(-radius * 0.6, head - length), across), [x2, y2] = point(head, across * 0.86); this._needle(x1, y1, x2, y2, rand(3, 9) * k * (0.5 + center), LAYERS.dash, S * rand(0.1, 0.2), { front: Math.random() > 0.35 }); });
+      [-0.55, 0.02, 0.6].forEach((lane, i) => this.ribbons.push({ delay: S * CHARGE, age: 0, life: S * 0.42, layers: i === 1 ? LAYERS.dash : [[1.2, '#fff3a6'], [0.6, '#ffffff']], alpha: 0.72, front: i !== 0, build: (q) => { const p = CHARGE + q * 0.42, head = front(p), tail = gap * ramp(p, HIT - 0.02, 0.56) - radius * 0.4 * (1 - q); if (head - tail < 4) return []; return [Array.from({ length: 30 }, (_, n) => { const s = n / 29, along = lerp(tail, head, s), wave = Math.sin(along / radius * 1.7 - p * 40 + i) * radius * 0.08, [x, y] = point(along, lane * radius * (1 - s * 0.3) + wave); return { x, y, w: (i === 1 ? 15 : 8) * k * Math.sin(Math.PI * s ** 1.6) * (1 - ramp(q, 0.55, 1)) }; })]; } }));
+      [1, 0.62].forEach((scale, i) => this.ribbons.push({ delay: S * CHARGE, age: 0, life: S * (HIT - CHARGE), layers: LAYERS.dash, front: true, build: (q) => { const head = front(CHARGE + q * (HIT - CHARGE)) + radius * (0.55 - i * 0.3); return [Array.from({ length: 31 }, (_, n) => { const s = (n / 30) * 2 - 1, [x, y] = point(head - s * s * radius * 1.15 * scale, s * radius * 0.95 * scale); return { x, y, w: 10 * k * (1 - s * s) ** 0.8 * scale }; })]; } }));
       this._after(S * HIT, () => {
-        const [hx, hy] = point(gap, 0); this._shake(13, k); this._hit(targetEl);
-        [[2.1, 0, 15], [1.45, 0.05, 10]].forEach(([size, delay, width]) => this._ring({ x: hx, y: hy, from: radius * 0.25, to: radius * size, ratio: 0.42, rot: heading + Math.PI / 2, split: false, delay: S * delay, life: S * 0.3, k, width, layers: LAYERS.dash }));
-        this._star(hx, hy, radius * 2.3, S * 0.3, { cross: true, points: 8, seed: 0, colors: ['#ffe27a', '#fff3a6', '#ffffff', '#ffffff'] });
-        this._flare(hx, hy, radius * 4.4, radius * 4.4, '#fff3a6', 0.9, 0, S * 0.3, true);
-        for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU + spread(0.25), r = radius * rand(1.2, 2.3); this._needle(hx + Math.cos(a) * radius * 0.4, hy + Math.sin(a) * radius * 0.4, hx + Math.cos(a) * r, hy + Math.sin(a) * r, rand(5, 11) * k, LAYERS.dash, S * rand(0.14, 0.26)); }
-        this._burstBits(hx, hy, 24, k, ['#ffffff', '#fff3a6', '#ffe27a'], { speed: [220, 640], size: [3, 8] });
-        for (let i = 0; i < 12; i++) this._puff(aim.cx + spread(aim.radius * 1.4), aim.floor, aim.k, DUST, { vx: sign() * rand(60, 330) * k, vy: rand(-70, -12) * k, size: rand(18, 34) * k, grow: rand(28, 58) * k, life: S * rand(0.32, 0.62), front: Math.random() > 0.35 });
+        const [hx, hy] = point(gap, 0); this._shake(7, k); this._hit(targetEl);
+        [[1.25, 0, 7], [0.85, 0.05, 5]].forEach(([size, delay, width]) => this._ring({ x: hx, y: hy, from: radius * 0.25, to: radius * size, ratio: 0.42, rot: heading + Math.PI / 2, split: false, delay: S * delay, life: S * 0.3, k, width, layers: LAYERS.dash }));
+        this._star(hx, hy, radius * 1.15, S * 0.2, { cross: true, points: 8, seed: 0, alpha: 0.85, colors: ['#ffe27a', '#fff3a6', '#ffffff', '#ffffff'] });
+        this._flare(hx, hy, radius * 3, radius * 3, '#fff3a6', 0.7, 0, S * 0.3);
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + spread(0.25), r = radius * rand(0.8, 1.3); this._needle(hx + Math.cos(a) * radius * 0.4, hy + Math.sin(a) * radius * 0.4, hx + Math.cos(a) * r, hy + Math.sin(a) * r, rand(3, 6) * k, LAYERS.dash, S * rand(0.14, 0.26)); }
+        this._burstBits(hx, hy, 14, k, ['#ffffff', '#fff3a6', '#ffe27a'], { speed: [220, 640], size: [3, 8] });
+        for (let i = 0; i < 7; i++) this._puff(aim.cx + spread(aim.radius * 1.4), aim.floor, aim.k, DUST, { vx: sign() * rand(60, 330) * k, vy: rand(-70, -12) * k, size: rand(18, 34) * k, grow: rand(28, 58) * k, alpha: 0.55, life: S * rand(0.28, 0.5), front: Math.random() > 0.7 });
       });
-      this._emit(S * HIT, S * RELEASE, 0.06, () => this._puff(aim.cx + spread(aim.radius * 2.6), aim.floor, k, DUST, { vx: spread(150) * k, vy: rand(-46, -12) * k, size: rand(12, 24) * k, grow: rand(20, 42) * k, life: S * rand(0.16, 0.24), front: Math.random() > 0.5 }));
+      this._emit(S * HIT, S * 0.6, 0.09, () => this._puff(aim.cx + spread(aim.radius * 2.6), aim.floor, k, DUST, { alpha: 0.55, vx: spread(150) * k, vy: rand(-46, -12) * k, size: rand(12, 24) * k, grow: rand(20, 42) * k, life: S * rand(0.16, 0.24), front: Math.random() > 0.5 }));
     },
+    fire_beam(ctx) { this._castTorrent(ctx, FIRE, { detail: false, blast: 1, drop: 0.5, embers: ['#ff6e14', '#ffd02b', '#ffe98a', '#fffbe0'] }); }, // 從手的高度噴出
     fire_torrent(ctx) {
       const { caster, aim, S } = ctx;
-      this._castTorrent(ctx, FIRE, { detail: false, blast: 1.1, embers: ['#ff6e14', '#ffd02b', '#ffe98a', '#fffbe0'] });
-      this._emit(S * 0.72, S * 0.86, S * 0.022, () => this._puff(aim.cx + spread(aim.radius * 1.5), aim.cy - rand(0, 1) * aim.radius, aim.k, SMOKE, { vx: spread(60) * aim.k, vy: rand(-120, -60) * aim.k, size: rand(16, 30) * aim.k, grow: rand(24, 44) * aim.k, alpha: 0.5, life: S * rand(0.16, 0.24) }));
+      this._castTorrent(ctx, FIRE, { detail: false, blast: 1, embers: ['#ff6e14', '#ffd02b', '#ffe98a', '#fffbe0'] });
+      this._emit(S * 0.72, S * 0.86, S * 0.04, () => this._puff(aim.cx + spread(aim.radius * 1.5), aim.cy - rand(0, 1) * aim.radius, aim.k, SMOKE, { vx: spread(60) * aim.k, vy: rand(-120, -60) * aim.k, size: rand(16, 30) * aim.k, grow: rand(24, 44) * aim.k, alpha: 0.4, front: false, life: S * rand(0.16, 0.24) }));
       this._after(S * 0.8, () => this._puff(caster.cx, caster.cy - caster.radius * 0.9, caster.k, SMOKE, { vy: -60 * caster.k, size: 22 * caster.k, alpha: 0.4, life: S * 0.24, front: false }));
     },
     emerald_slash({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);
       this._gather(cx, cy, radius, k, S, EMERALD.slice(1));
-      this._addPillar(caster, S, EMERALD, { up: [0, 0.12], down: [0.26, 0.5], alpha: 0.88 });
+      this._addPillar(caster, S, EMERALD, { up: [0, 0.12], down: [0.2, 0.42], size: 0.62, alpha: 0.7 });
       this._flare(cx, caster.floor, radius * 4.2, radius * 1.1, '#22c55e', 0.9, 0, S * 0.5);
-      this._emit(S * CHARGE, S * 0.28, 0.012, (q) => { const across = spread(radius * 1.1), x = lerp(cx, aim.cx, q), y = lerp(cy, aim.cy, q) + across, length = radius * rand(1, 2); this._needle(x - Math.cos(heading) * length, y - Math.sin(heading) * length, x, y - across * 0.15, rand(4, 10) * k, LAYERS.emerald, S * rand(0.09, 0.16)); });
+      this._emit(S * CHARGE, S * 0.28, 0.022, (q) => { const across = spread(radius * 1.1), x = lerp(cx, aim.cx, q), y = lerp(cy, aim.cy, q) + across, length = radius * rand(1, 2); this._needle(x - Math.cos(heading) * length, y - Math.sin(heading) * length, x, y - across * 0.15, rand(4, 10) * k, LAYERS.emerald, S * rand(0.09, 0.16)); });
       const { cx: tx, cy: ty, radius: tr, k: tk } = aim, facing = Math.cos(heading) >= 0 ? 1 : -1;
       [[0.28, 0.82 * facing, 1], [0.37, Math.PI - 0.82 * facing, 1.08]].forEach(([when, angle, size], stroke) => {
-        const [ax, ay] = [Math.cos(angle), Math.sin(angle)], bow = stroke ? -1 : 1;
-        [-1, 0, 1].forEach((lane) => this.ribbons.push({ delay: S * when + (lane + 1) * 0.014, age: 0, life: S * (0.86 - when), layers: [...LAYERS.emerald, [0.12, '#fff8dc']], edge: bow, front: true, build: (q) => { const head = easeOut(q / 0.16, 2), tail = ramp(q, 0.3, 1) ** 1.6 * 0.96; if (head - tail < 0.02) return []; const length = tr * (3.3 - Math.abs(lane) * 0.7) * size, width = tr * (lane ? 0.22 : 0.32) * (1 - ramp(q, 0.25, 1) * 0.75); return [Array.from({ length: 40 }, (_, n) => { const s = n / 39, t = lerp(tail, head, s) * 2 - 1, along = (t * length) / 2, across = lane * tr * 0.52 + bow * (1 - t * t) * length * 0.13; return { x: tx + ax * along - ay * across, y: ty + ay * along + ax * across, w: width * Math.sin(Math.PI * s ** 0.85) ** 1.25 }; })]; } }));
+        this._claw(aim, angle, stroke ? -1 : 1, { delay: S * when, life: S * (0.8 - when), layers: [...LAYERS.emerald, [0.12, '#fff8dc']], size, reveal: 0.2 });
         this._after(S * (when + 0.025), () => {
-          this._shake(stroke ? 12 : 8, k); this._hit(targetEl);
-          this._star(tx, ty, tr * (1.5 + stroke * 0.5), S * 0.2, { colors: EMERALD, points: 18, front: false });
-          this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * (2.1 + stroke * 0.6), life: S * 0.3, k: tk, width: 8, layers: LAYERS.emerald });
-          for (let i = 0; i < Math.round(26 * this.density); i++) { const a = angle + (Math.random() > 0.5 ? Math.PI : 0) + spread(1.9), v = rand(160, 620) * tk; this._bit({ x: tx + spread(tr), y: ty + spread(tr), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.6, gravity: 260 * tk, size: rand(5, 14) * tk, color: pick(['#0b8c42', '#22c55e', '#22c55e']), shine: pick(['#7ef2a6', '#f2fff7']), life: rand(0.35, 0.8), spin: sign() * rand(4, 12) }); }
+          this._shake(stroke ? 8 : 5, k); this._hit(targetEl);
+          this._star(tx, ty, tr * (1.1 + stroke * 0.3), S * 0.2, { colors: EMERALD, points: 18, front: false, alpha: 0.65 });
+          this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * (1.7 + stroke * 0.5), life: S * 0.3, k: tk, width: 8, layers: LAYERS.emerald });
+          for (let i = 0; i < Math.round(13 * this.density); i++) { const a = angle + (Math.random() > 0.5 ? Math.PI : 0) + spread(1.9), v = rand(160, 620) * tk; this._bit({ x: tx + spread(tr), y: ty + spread(tr), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.6, gravity: 260 * tk, size: rand(4, 9) * tk, color: pick(['#0b8c42', '#22c55e', '#22c55e']), shine: pick(['#7ef2a6', '#f2fff7']), life: rand(0.35, 0.8), spin: sign() * rand(4, 12) }); }
         });
       });
       this._flare(tx, ty, tr * 5, tr * 5, '#22c55e', 0.75, S * 0.28, S * 0.8);
-      this._emit(S * 0.4, S * 0.85, 0.03, () => this._bit({ x: tx + spread(tr * 2.4), y: ty + spread(tr * 1.8), vx: spread(80) * tk, vy: rand(-110, -20) * tk, size: rand(4, 9) * tk, color: '#22c55e', shine: '#f2fff7', life: rand(0.3, 0.6), spin: sign() * rand(3, 8) }));
-    },    azure_slash({ caster, aim, targetEl, S }) {
+      this._emit(S * 0.4, S * 0.75, 0.05, () => this._bit({ x: tx + spread(tr * 2.4), y: ty + spread(tr * 1.8), vx: spread(80) * tk, vy: rand(-110, -20) * tk, size: rand(4, 9) * tk, color: '#22c55e', shine: '#f2fff7', life: rand(0.3, 0.6), spin: sign() * rand(3, 8) }));
+    },
+    shadow_slash({ caster, aim, targetEl, S }) { // 最終 BOSS 的爪擊：三道暗紫爪痕加碎片
+      const { cx, cy, radius, k } = caster, { cx: tx, cy: ty, radius: tr, k: tk } = aim, angle = -0.95;
+      this._shake(10, k); this._hit(targetEl);
+      this._star(tx, ty, tr * 1.5, S * 0.22, { colors: VIOLET, points: 20, front: false, alpha: 0.7 });
+      this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * 2.5, life: S * 0.36, k: tk, width: 9, layers: LAYERS.violet });
+      this._flare(tx, ty, tr * 5, tr * 5, '#7a22d8', 0.8, 0, S * 0.6);
+      this._claw(aim, angle, 1, { life: S * 0.6, layers: [...LAYERS.lilac, [0.12, '#ffffff']], reveal: 0.2 });
+      this._flare(cx, cy, radius * 3.4, radius * 3.4, '#7a22d8', 0.6, 0, S * 0.4);
+      this._burstBits(tx, ty, 20, tk, ['#2a0f52', '#6b22c9', '#c084fc', '#f3e4ff'], { speed: [180, 640], life: [0.3, 0.7] });
+      this._emit(0, S * 0.4, 0.06, () => this._puff(tx + spread(tr * 1.6), aim.floor - rand(0, 0.8) * tr, tk, '#3a1a5e', { vx: spread(80) * tk, vy: rand(-110, -40) * tk, size: rand(14, 26) * tk, grow: rand(20, 40) * tk, alpha: 0.5, front: false, life: S * rand(0.3, 0.5) }));
+    },
+    heavy_hit({ caster, aim, targetEl, S }) { // 斬殺技命中：裂痕已經畫在圖裡，這裡只加震動、衝擊環和碎片
+      const { cx: tx, cy: ty, radius: tr, k: tk } = aim;
+      this._shake(14, caster.k); this._hit(targetEl);
+      this._star(tx, ty, tr * 1.9, S * 0.2, { colors: VIOLET, points: 26, front: false, alpha: 0.8 });
+      [[3, 0, 11], [2, 0.05, 7]].forEach(([size, delay, width]) => this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * size, delay, life: S * 0.4, k: tk, width, layers: LAYERS.violet }));
+      this._flare(caster.cx, caster.cy, caster.radius * 3.6, caster.radius * 3.6, '#5b18b8', 0.7, 0, S * 0.5);
+      this._flare(tx, ty, tr * 6, tr * 6, '#8a2be2', 0.9, 0, S * 0.7);
+      this._burstBits(tx, ty, 30, tk, ['#2a0f52', '#6b22c9', '#e07bff', '#ffffff'], { speed: [240, 820], life: [0.35, 0.8] });
+    },
+    soft_impact({ caster, aim, targetEl, S }) { // 亂打：小衝擊和煙塵
+      const { cx: tx, cy: ty, radius: tr, k: tk } = aim, x = tx + spread(tr), y = ty + spread(tr * 0.8);
+      this._shake(6, caster.k); this._hit(targetEl);
+      this._flare(caster.cx, caster.cy, caster.radius * 3, caster.radius * 3, '#8a4ae0', 0.5, 0, S * 0.4);
+      this._star(x, y, tr * 0.62, S * 0.16, { alpha: 0.85, colors: ['#ff8fb8', '#ffd1e2', '#ffffff', '#ffffff'], points: 12, front: true });
+      this._burstBits(x, y, 12, tk, ['#ff8fb8', '#ffd84d', '#ffffff'], { speed: [140, 460], life: [0.25, 0.55] });
+      for (let i = 0; i < 4; i++) this._puff(tx + spread(tr * 1.8), aim.floor, tk, '#e9d7dc', { vx: sign() * rand(60, 220) * tk, vy: rand(-50, -12) * tk, size: rand(14, 24) * tk, grow: rand(20, 40) * tk, alpha: 0.6, life: S * rand(0.35, 0.55), front: false });
+    },
+    // 噴火龍 Y：進化光芒爆開。圖裡已經有光球和火焰，這裡只加光環和火花，不蓋住角色
+    solar_flare({ caster, S }) {
+      const { cx, cy, radius, k, floor } = caster;
+      this.whiteout = 0.2; this._shake(11, k);
+      this._flare(cx, cy, radius * 6, radius * 6, '#ff9a1f', 0.9, 0, S * 0.7);
+      this._flare(cx, floor, radius * 6, radius * 1.6, '#ff7a14', 1, 0, S * 0.7);
+      [[4.4, 0, 13], [3, 0.08, 9]].forEach(([size, delay, width]) => this._ring({ x: cx, y: floor - radius * 0.12, from: radius * 0.4, to: radius * size, delay: S * delay, life: S * 0.5, k, width, ratio: 0.3, layers: makeLayers(FIRE, 5, 1.3, 0.3) }));
+      this._burstBits(cx, cy, 32, k, FIRE, { speed: [260, 860], life: [0.35, 0.85], size: [3, 9] });
+    },
+    // 日輪電球：圓圓的火球帶兩圈電環，後面拖一條慢慢變細、變淡的光尾，打到才爆開
+    solar_orb({ caster, aim, targetEl, S }) {
+      const { cx, cy, radius, k } = caster, dir = aim.cx >= cx ? 1 : -1, r = radius * 0.62;
+      const start = { x: cx + dir * radius * 0.92, y: cy + radius * 0.16 }, orb = { ...start }, end = { x: aim.cx - dir * aim.radius * 0.35, y: aim.cy };
+      const move = () => { const t = clamp01((this.clock - born) / (S * HIT)) ** 1.25; orb.x = lerp(start.x, end.x, t); orb.y = lerp(start.y, end.y, t); }, born = this.clock;
+      this._flare(start.x, start.y, radius * 2.6, radius * 2.6, '#ffb02e', 0.8, 0, S * 0.28);
+      this._addFlame({ mode: 2, front: true, detail: true, colors: FIRE, from: orb, radius: r, life: S * HIT, update: (f, q) => { move(); f.power = 0.72 * ramp(q, 0, 0.12); } });
+      this._tail(orb, r, 0, S * HIT, '#ff7a14', '#ffd76a', move);
+      [0.5, -0.7].forEach((tilt, i) => this.ribbons.push({ age: 0, life: S * HIT, layers: makeLayers(['#ff9a1f', '#ffd76a', '#fff6cf'], 4, 1.4, 0.4), sheer: true, front: true, build: (q) => { const size = r * 0.98 * ramp(q, 0, 0.15), turn = q * S * HIT * 20 * (i ? -1 : 1); return [Array.from({ length: 34 }, (_, n) => { const a = turn + (n / 33) * 5, [x, y] = [Math.cos(a) * size, Math.sin(a) * size * 0.32]; return { x: orb.x + x * Math.cos(tilt) - y * Math.sin(tilt), y: orb.y + x * Math.sin(tilt) + y * Math.cos(tilt), w: 5.5 * k * Math.sin((Math.PI * n) / 33) }; })]; } }));
+      this._emit(0, S * HIT, 0.05, () => this._crackle({ cx: orb.x, cy: orb.y, radius: r * 0.8, k: k * 0.7 }, 1));
+      this._emit(0, S * HIT, 0.03, () => this._burstBits(orb.x, orb.y, 1, k, ['#ffd02b', '#ff8a14', '#fffbe0'], { speed: [40, 200], life: [0.2, 0.4], size: [2, 5] }));
+      this._after(S * HIT, () => {
+        const { cx: tx, cy: ty, radius: tr, k: tk } = aim;
+        this._shake(9, k); this._hit(targetEl); this._impact(tx, ty, tr * 1.4, S, FIRE, 22);
+        this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * 2.3, life: S * 0.34, k: tk, width: 9, layers: makeLayers(FIRE, 5, 1.3, 0.3) });
+        this._flare(tx, ty, tr * 4.4, tr * 4.4, '#ffa63a', 0.95, 0, S * 0.66);
+        this._burstBits(tx, ty, 22, tk, FIRE, { speed: [200, 620] });
+        for (let i = 0; i < 4; i++) this._puff(tx + spread(tr * 1.8), ty - rand(0, 0.8) * tr, tk, '#6b5148', { vx: spread(160) * tk, vy: rand(-120, -40) * tk, size: rand(14, 22) * tk, grow: rand(20, 36) * tk, alpha: 0.5, life: S * rand(0.3, 0.5), front: false });
+      });
+      this._emit(S * HIT, S * 0.74, 0.06, () => this._crackle(aim, 1, 0.92));
+    },
+    heat_tackle({ caster, aim, targetEl, S }) { // 強化衝撞：只有撞擊的火花和煙塵
+      const { cx: tx, cy: ty, radius: tr, k: tk } = aim, x = tx - Math.sign(tx - caster.cx || 1) * tr * 0.35, y = ty + tr * 0.2;
+      this._shake(6, caster.k); this._hit(targetEl);
+      this._flare(caster.cx, caster.cy, caster.radius * 3, caster.radius * 3, '#ff8a1f', 0.55, 0, S * 0.4);
+      this._star(x, y, tr * 0.6, S * 0.2, { alpha: 0.85, colors: ['#ff8a1f', '#ffd76a', '#ffffff', '#ffffff'], points: 12, front: true });
+      this._burstBits(x, y, 12, tk, ['#ff8a1f', '#ffd84d', '#ffffff'], { speed: [140, 460], life: [0.25, 0.55] });
+      for (let i = 0; i < 5; i++) this._puff(tx + spread(tr * 1.6), aim.floor, tk, '#e2d6c6', { vx: sign() * rand(60, 220) * tk, vy: rand(-50, -12) * tk, size: rand(12, 22) * tk, grow: rand(18, 36) * tk, alpha: 0.6, life: S * rand(0.35, 0.55), front: i === 0 });
+    },
+    // 伊布、仙子伊布：圖裡已經有爆炸，這裡只加震動、小火花和地上的光環，不蓋住敵人
+    star_pop(ctx) { this._softPop(ctx, ['#ffd02b', '#fff3a6', '#ffffff'], '#ffd92e', 12, 7); },
+    shadow_pop(ctx) { this._softPop(ctx, ['#6423bd', '#9b3dff', '#e0b8ff'], '#8a3df0', 12, 7); },
+    petal_pop(ctx) { this._softPop(ctx, ['#ff8fb8', '#ffc4da', '#ffffff'], '#ff8fc0', 16, 7, 0.75); },
+    moon_pop(ctx) { this._softPop(ctx, ['#ff9ed0', '#ffe0f0', '#ffffff'], '#ff9ed8', 12, 7, 0.4); },
+    ribbon_pop(ctx) { this._softPop(ctx, ['#ff9ec2', '#ffe0ec', '#ffffff'], '#ffa8cc', 8, 3); },
+    tackle_puff(ctx) {
+      const { aim, S } = ctx, tk = aim.k; this._softPop(ctx, ['#ffe27a', '#ffffff'], '#fff0b0', 7, 3);
+      for (let i = 0; i < 3; i++) this._puff(aim.cx + spread(aim.radius * 1.4), aim.floor, tk, '#e2d6c6', { vx: sign() * rand(50, 160) * tk, vy: rand(-40, -10) * tk, size: rand(10, 18) * tk, grow: rand(14, 28) * tk, alpha: 0.5, life: S * rand(0.35, 0.55), front: false });
+    },
+    fairy_bloom({ caster, S }) { // 進化光芒爆開：粉色光環和花瓣往外飄
+      const { cx, cy, radius, k, floor } = caster, colors = ['#ff9ec2', '#ffd1e2', '#a8dcff', '#ffffff'];
+      this.whiteout = 0.16; this._shake(7, k);
+      this._flare(cx, cy, radius * 5, radius * 5, '#ff9ecb', 0.7, 0, S * 0.7);
+      [[3.8, 0, 10], [2.6, 0.08, 7]].forEach(([size, delay, width]) => this._ring({ x: cx, y: floor - radius * 0.12, from: radius * 0.4, to: radius * size, delay: S * delay, life: S * 0.5, k, width, ratio: 0.3, layers: makeLayers(['#ff7fb0', '#ffb8d6', '#ffffff'], 4, 1.3, 0.3) }));
+      this._burstBits(cx, cy, 24, k, colors, { speed: [200, 620], life: [0.4, 0.95], size: [3, 8], spin: 6 });
+    },
+    azure_slash({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);
       this._gather(cx, cy, radius, k, S, PLASMA_SLASH.slice(1));
-      this._addPillar(caster, S, PLASMA, { up: [0, 0.12], down: [0.26, 0.5], alpha: 0.88 });
+      this._addPillar(caster, S, PLASMA, { up: [0, 0.12], down: [0.2, 0.42], size: 0.62, alpha: 0.7 });
       this._flare(cx, caster.floor, radius * 4.2, radius * 1.1, '#1e8bff', 0.9, 0, S * 0.5);
-      this._emit(S * CHARGE, S * 0.28, 0.012, (q) => { const across = spread(radius * 1.1), x = lerp(cx, aim.cx, q), y = lerp(cy, aim.cy, q) + across, length = radius * rand(1, 2); this._needle(x - Math.cos(heading) * length, y - Math.sin(heading) * length, x, y - across * 0.15, rand(4, 10) * k, LAYERS.azure, S * rand(0.09, 0.16)); });
+      this._emit(S * CHARGE, S * 0.28, 0.022, (q) => { const across = spread(radius * 1.1), x = lerp(cx, aim.cx, q), y = lerp(cy, aim.cy, q) + across, length = radius * rand(1, 2); this._needle(x - Math.cos(heading) * length, y - Math.sin(heading) * length, x, y - across * 0.15, rand(4, 10) * k, LAYERS.azure, S * rand(0.09, 0.16)); });
       const { cx: tx, cy: ty, radius: tr, k: tk } = aim, facing = Math.cos(heading) >= 0 ? 1 : -1;
       [[0.28, 0.82 * facing, 1], [0.37, Math.PI - 0.82 * facing, 1.08]].forEach(([when, angle, size], stroke) => {
-        const [ax, ay] = [Math.cos(angle), Math.sin(angle)], bow = stroke ? -1 : 1;
-        [-1, 0, 1].forEach((lane) => this.ribbons.push({ delay: S * when + (lane + 1) * 0.014, age: 0, life: S * (0.86 - when), layers: [...LAYERS.azure, [0.12, '#ffffff']], edge: bow, front: true, build: (q) => { const head = easeOut(q / 0.16, 2), tail = ramp(q, 0.3, 1) ** 1.6 * 0.96; if (head - tail < 0.02) return []; const length = tr * (3.3 - Math.abs(lane) * 0.7) * size, width = tr * (lane ? 0.22 : 0.32) * (1 - ramp(q, 0.25, 1) * 0.75); return [Array.from({ length: 40 }, (_, n) => { const s = n / 39, t = lerp(tail, head, s) * 2 - 1, along = (t * length) / 2, across = lane * tr * 0.52 + bow * (1 - t * t) * length * 0.13; return { x: tx + ax * along - ay * across, y: ty + ay * along + ax * across, w: width * Math.sin(Math.PI * s ** 0.85) ** 1.25 }; })]; } }));
+        this._claw(aim, angle, stroke ? -1 : 1, { delay: S * when, life: S * (0.8 - when), layers: [...LAYERS.azure, [0.12, '#ffffff']], size, reveal: 0.2 });
         this._after(S * (when + 0.025), () => {
-          this._shake(stroke ? 12 : 8, k); this._hit(targetEl);
-          this._star(tx, ty, tr * (1.5 + stroke * 0.5), S * 0.2, { colors: PLASMA_SLASH, points: 18, front: false });
-          this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * (2.1 + stroke * 0.6), life: S * 0.3, k: tk, width: 8, layers: LAYERS.azure });
-          for (let i = 0; i < Math.round(26 * this.density); i++) { const a = angle + (Math.random() > 0.5 ? Math.PI : 0) + spread(1.9), v = rand(160, 620) * tk; this._bit({ x: tx + spread(tr), y: ty + spread(tr), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.6, gravity: 260 * tk, size: rand(5, 14) * tk, color: pick(['#0b4be0', '#1e8bff', '#1e8bff']), shine: pick(['#7ad8ff', '#f0fbff']), life: rand(0.35, 0.8), spin: sign() * rand(4, 12) }); }
+          this._shake(stroke ? 8 : 5, k); this._hit(targetEl);
+          this._star(tx, ty, tr * (1.1 + stroke * 0.3), S * 0.2, { colors: PLASMA_SLASH, points: 18, front: false, alpha: 0.65 });
+          this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * (1.7 + stroke * 0.5), life: S * 0.3, k: tk, width: 8, layers: LAYERS.azure });
+          for (let i = 0; i < Math.round(13 * this.density); i++) { const a = angle + (Math.random() > 0.5 ? Math.PI : 0) + spread(1.9), v = rand(160, 620) * tk; this._bit({ x: tx + spread(tr), y: ty + spread(tr), vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.6, gravity: 260 * tk, size: rand(4, 9) * tk, color: pick(['#0b4be0', '#1e8bff', '#1e8bff']), shine: pick(['#7ad8ff', '#f0fbff']), life: rand(0.35, 0.8), spin: sign() * rand(4, 12) }); }
         });
       });
-      this._addFlame({ mode: 0, front: true, colors: PLASMA, detail: true, to: { x: tx, y: ty }, from: { x: tx, y: ty }, radius: tr * 0.9, life: S, update: (f, p) => { f.impact = 0.85 * ramp(p, 0.36, 0.44) * (1 - ramp(p, 0.62, 0.92)); } });
+      this._addFlame({ mode: 0, colors: PLASMA, detail: true, to: { x: tx, y: ty }, from: { x: tx, y: ty }, radius: tr * 0.9, life: S, update: (f, p) => { f.impact = 0.72 * ramp(p, 0.36, 0.44) * (1 - ramp(p, 0.62, 0.92)); } });
       this._flare(tx, ty, tr * 5, tr * 5, '#1e8bff', 0.75, S * 0.28, S * 0.8);
-      this._emit(S * 0.4, S * 0.85, 0.03, () => this._bit({ x: tx + spread(tr * 2.4), y: ty + spread(tr * 1.8), vx: spread(80) * tk, vy: rand(-110, -20) * tk, size: rand(4, 9) * tk, color: '#1e8bff', shine: '#f0fbff', life: rand(0.3, 0.6), spin: sign() * rand(3, 8) }));
+      this._emit(S * 0.4, S * 0.75, 0.05, () => this._bit({ x: tx + spread(tr * 2.4), y: ty + spread(tr * 1.8), vx: spread(80) * tk, vy: rand(-110, -20) * tk, size: rand(4, 9) * tk, color: '#1e8bff', shine: '#f0fbff', life: rand(0.3, 0.6), spin: sign() * rand(3, 8) }));
     },
     blue_plasma_fire(ctx) {
-      this._castTorrent(ctx, PLASMA, { detail: true, blast: 1.32, embers: ['#52beff', '#7ad8ff', '#a4e8ff', '#caf4ff', '#e6fbff', '#ffffff'] });
+      this._castTorrent(ctx, PLASMA, { detail: true, blast: ctx.S > 1.6 ? 1.25 : 1.05, embers: ['#52beff', '#7ad8ff', '#a4e8ff', '#caf4ff', '#e6fbff', '#ffffff'] });
     },
     transform_burst({ caster, S }) {
       const { cx, cy, radius, k, floor } = caster, BURST = 0.45, COLORS = ['#38bdf8', '#c084fc', '#a8e6ff', '#ffffff'];
@@ -1112,11 +1238,11 @@ void main() {
       });
       this._emit(S * 0.05, S * BURST, 0.02, () => this._bit({ x: cx + spread(radius * 2.6), y: floor + spread(radius * 0.3), vy: rand(-420, -160) * k, size: rand(3, 7) * k, color: pick(COLORS), life: rand(0.25, 0.5), front: Math.random() > 0.4, stretch: 1.5 }));
       this._after(S * BURST, () => {
-        this.whiteout = 0.95; this._shake(15, k);
-        this._star(cx, cy, radius * 2.8, S * 0.22, { colors: ['#38bdf8', '#a8e6ff', '#ffffff', '#ffffff'], points: 26 });
-        for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU + spread(0.16), r = radius * rand(3, 5.6); this._needle(cx + Math.cos(a) * radius * 0.35, cy + Math.sin(a) * radius * 0.35, cx + Math.cos(a) * r, cy + Math.sin(a) * r, rand(12, 30) * k, i % 2 ? LAYERS.lilac : LAYERS.azure, S * rand(0.18, 0.32), { front: i % 3 !== 0 }); }
-        [[5.4, 0, 24], [4.1, 0.05, 18], [2.9, 0.1, 13]].forEach(([size, delay, width], i) => this._ring({ x: cx, y: floor - radius * 0.15, from: radius * 0.4, to: radius * size, delay: S * delay, life: S * 0.38, k, width, ratio: 0.3, layers: i === 1 ? LAYERS.lilac : LAYERS.azure }));
-        this._burstBits(cx, cy, 54, k, COLORS, { speed: [260, 900], life: [0.35, 0.85], size: [3, 10] });
+        this.whiteout = 0.35; this._shake(13, k);
+        this._impact(cx, cy, radius * 2.4, S, ['#38bdf8', '#a8e6ff', '#ffffff', '#ffffff'], 26);
+        for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + spread(0.16), r = radius * rand(2.2, 3.8); this._needle(cx + Math.cos(a) * radius * 0.35, cy + Math.sin(a) * radius * 0.35, cx + Math.cos(a) * r, cy + Math.sin(a) * r, rand(7, 15) * k, i % 2 ? LAYERS.lilac : LAYERS.azure, S * rand(0.18, 0.32), { front: false }); }
+        [[4.4, 0, 14], [3.4, 0.05, 11], [2.4, 0.1, 8]].forEach(([size, delay, width], i) => this._ring({ x: cx, y: floor - radius * 0.15, from: radius * 0.4, to: radius * size, delay: S * delay, life: S * 0.38, k, width, ratio: 0.3, layers: i === 1 ? LAYERS.lilac : LAYERS.azure }));
+        this._burstBits(cx, cy, 36, k, COLORS, { speed: [260, 900], life: [0.35, 0.85], size: [3, 10] });
         this._flare(cx, floor, radius * 6, radius * 1.7, '#38bdf8', 1, 0, S * 0.5);
       });
       this._addPillar(caster, S, AWAKEN, { detail: true, size: 1.08, up: [BURST, BURST + 0.05], down: [0.78, 1.04] });
@@ -1126,22 +1252,22 @@ void main() {
     psychic_telekinesis({ caster, target, targetEl, S }) {
       const { cx, cy, radius, k, floor } = caster;
       this._gather(cx, cy, radius, k, S, VIOLET.slice(1));
-      this._addPillar(caster, S, VIOLET, { size: 1.25, alpha: 0.74 });
+      this._addPillar(caster, S, VIOLET, { size: 0.85, alpha: 0.5 });
       this._flare(cx, floor, radius * 4.6, radius * 1.3, '#9b3dff', 0.85, 0, S * 0.95);
-      [0.06, 0.28, 0.5].forEach((when) => this._ring({ x: cx, y: floor, from: radius * 0.4, to: radius * 3.2, delay: S * when, life: S * 0.42, k, width: 12 }));
-      this._spawnRocks(caster, S, 16);
-      this._emit(S * 0.05, S * RELEASE, 0.035, () => this._bit({ x: cx + spread(radius * 3), y: floor + spread(radius * 0.4), vy: rand(-170, -60) * k, size: rand(3, 7) * k, color: pick(['#9b3dff', '#d88cff']), shine: '#faf0ff', life: rand(0.4, 0.8), front: Math.random() > 0.4, spin: sign() * rand(2, 6) }));
+      [0.06, 0.28, 0.5].forEach((when) => this._ring({ x: cx, y: floor, from: radius * 0.4, to: radius * 2.4, delay: S * when, life: S * 0.42, k, width: 8 }));
+      this._spawnRocks(caster, S, 9);
+      this._emit(S * 0.05, S * RELEASE, 0.06, () => this._bit({ x: cx + spread(radius * 3), y: floor + spread(radius * 0.4), vy: rand(-170, -60) * k, size: rand(3, 7) * k, color: pick(['#9b3dff', '#d88cff']), shine: '#faf0ff', life: rand(0.4, 0.8), front: Math.random() > 0.4, spin: sign() * rand(2, 6) }));
       if (!target) return;
-      const heading = Math.atan2(target.cy - cy, target.cx - cx), [ux, uy] = [Math.cos(heading), Math.sin(heading)], begin = radius * 0.6, length = Math.hypot(target.cx - cx, target.cy - cy) + target.radius * 1.1 - begin, life = S * (0.86 - CHARGE);
+      const heading = Math.atan2(target.cy - cy, target.cx - cx), [ux, uy] = [Math.cos(heading), Math.sin(heading)], begin = radius * 0.6, length = Math.hypot(target.cx - cx, target.cy - cy) - target.radius * 0.55 - begin, life = S * (0.86 - CHARGE);
       const headAt = (q) => easeOut((q * (0.86 - CHARGE)) / (HIT - CHARGE), 1.4), tailAt = (q) => ramp(q, 0.78, 1);
       const beam = (q, reach, phase, width, core) => Array.from({ length: 80 }, (_, n) => { const s = n / 79, along = lerp(tailAt(q), headAt(q), s), a = phase + along * length / radius * 2.7 - q * life * 17, across = core ? 0 : Math.cos(a) * radius * reach * (0.35 + 0.65 * along), ends = Math.min(1, s * 7, (1 - s) * 7); return { x: cx + ux * (begin + along * length) - uy * across, y: cy + uy * (begin + along * length) + ux * across, w: width * k * ends * (core ? 1 + Math.sin(a * 2) * 0.12 : (1 + Math.sin(a) * 0.3) * (0.45 + 0.55 * Math.abs(Math.sin(a)))), back: !core && Math.sin(a) < 0 }; });
-      const strand = (reach, phase, width, core = false) => this.ribbons.push({ delay: S * CHARGE, age: 0, life, layers: LAYERS.violet, front: true, build: (q) => (headAt(q) - tailAt(q) < 0.02 ? [] : [beam(q, reach, phase, width, core)]) });
-      strand(0, 0, 19, true); strand(0.5, 0, 15); strand(0.5, Math.PI, 15); strand(0.72, Math.PI / 2, 6);
+      const strand = (reach, phase, width, core = false) => this.ribbons.push({ delay: S * CHARGE, age: 0, life, layers: LAYERS.violet, sheer: true, front: true, build: (q) => (headAt(q) - tailAt(q) < 0.02 ? [] : [beam(q, reach, phase, width, core)]) });
+      strand(0, 0, 12, true); strand(0.36, 0, 10); strand(0.36, Math.PI, 10);
       this._after(S * HIT, () => {
         const { cx: tx, cy: ty, radius: tr, k: tk } = target;
-        this._shake(8, k); this._hit(targetEl); this._star(tx, ty, tr * 1.9, S * 0.24, { colors: VIOLET, points: 22 });
-        [0, 0.09, 0.18].forEach((delay) => this._ring({ x: tx, y: ty, from: tr * 0.3, to: tr * 1.9, ratio: 0.45, rot: heading + Math.PI / 2, split: false, delay: S * delay, life: S * 0.28, k: tk, width: 9 }));
-        this._flare(tx, ty, tr * 5, tr * 5, '#9b3dff', 0.8, 0, S * 0.5); this._burstBits(tx, ty, 26, tk, VIOLET.slice(1), { speed: [180, 560] });
+        this._shake(8, k); this._hit(targetEl); this._impact(tx, ty, tr * 1.7, S, VIOLET, 22);
+        [0, 0.1].forEach((delay) => this._ring({ x: tx, y: ty, from: tr * 0.3, to: tr * 1.6, ratio: 0.45, rot: heading + Math.PI / 2, split: false, delay: S * delay, life: S * 0.28, k: tk, width: 6 }));
+        this._flare(tx, ty, tr * 5, tr * 5, '#9b3dff', 0.8, 0, S * 0.5); this._burstBits(tx, ty, 18, tk, VIOLET.slice(1), { speed: [180, 560] });
       });
     },
     volt_rush({ caster, aim, targetEl, S }) {
@@ -1172,79 +1298,80 @@ void main() {
     },
     thunder_storm({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, { cx: tx, radius: tr, k: tk, floor } = aim;
-      this._gather(cx, cy, radius, k, S, ELECTRIC); this._emit(0, S * 0.7, 0.05, () => this._crackle(caster, 2));
+      this._gather(cx, cy, radius, k, S, ELECTRIC); this._emit(0, S * 0.65, 0.07, () => this._crackle(caster, 1));
       this._flare(cx, cy, radius * 4.4, radius * 4.4, '#ffd92e', 0.55, 0, S * 0.75);
       this._bolt({ delay: S * 0.08, grow: S * 0.07, life: S * 0.2, make: () => this._zigzag(cx, cy - radius * 0.5, lerp(cx, tx, 0.3), -20, 18 * k, 0.14, 6, 1) });
       const skyline = Math.max(tr * 0.1, 6), clouds = Math.round(16 * Math.max(0.6, this.density));
-      for (let i = 0; i < clouds; i++) { const side = (i / (clouds - 1)) * 2 - 1; this._puff(tx + side * tr * 2.3 + spread(tr * 0.3), skyline + spread(tr * 0.3) - Math.abs(side) * tr * 0.2, tk, STORM, { delay: S * rand(0.05, 0.17), vx: -side * 14 * tk, vy: 0, size: tr * rand(0.5, 0.75), grow: tr * 0.3, alpha: 0.96, life: S * rand(0.78, 0.86), front: i % 3 !== 0 }); }
+      for (let i = 0; i < clouds; i++) { const side = (i / (clouds - 1)) * 2 - 1; this._puff(tx + side * tr * 2.3 + spread(tr * 0.3), skyline + spread(tr * 0.3) - Math.abs(side) * tr * 0.2, tk, STORM, { delay: S * rand(0.05, 0.17), vx: -side * 14 * tk, vy: 0, size: tr * rand(0.36, 0.52), grow: tr * 0.2, alpha: 0.9, life: S * rand(0.78, 0.86), front: i % 3 !== 0 }); }
       this._emit(S * 0.16, S * 0.78, 0.05, () => { const x = tx + spread(tr * 3.4); this._bolt({ life: 0.1, make: () => this._zigzag(x, skyline, x + spread(tr * 1.6), skyline + rand(0, 0.4) * tr, 6 * tk, 0.25, 4) }); });
-      [[HIT, -0.75, 19], [0.42, 0.8, 21], [0.53, -0.25, 24], [0.65, 0, 40]].forEach(([when, offset, width], i, all) => this._after(S * when, () => {
+      [[HIT, -0.95, 12], [0.42, 1, 13], [0.53, -0.8, 14], [0.65, 0.3, 24]].forEach(([when, offset, width], i, all) => this._after(S * when, () => {
         const last = i === all.length - 1, x = tx + offset * tr;
-        this._bolt({ grow: 0.05, life: S * (last ? 0.22 : 0.13), make: () => this._zigzag(x + tr * 0.25 * (i % 2 ? 1 : -1), skyline, x, floor, width * tk, 0.13, 6, last ? 2 : 1) });
-        this._star(x, floor - tr * (last ? 0.7 : 0.15), tr * (last ? 2.3 : 1.1), S * (last ? 0.24 : 0.12), { points: last ? 44 : 22 });
+        this._bolt({ grow: 0.05, life: S * (last ? 0.22 : 0.13), make: () => this._zigzag(x + tr * 0.25 * (i % 2 ? 1 : -1), skyline, x, floor, width * tk, 0.13, 6, last ? 2 : 1), front: !last });
+        if (last) [-1.1, 1.15].forEach((side) => this._bolt({ delay: 0.03, grow: 0.05, life: S * 0.16, make: () => this._zigzag(tx + side * tr * 0.7, skyline, tx + side * tr, floor, 9 * tk, 0.13, 6, 1) }));
+        if (last) this._impact(tx, aim.cy, tr * 2.2, S, ELECTRIC, 40); else this._star(x, floor, tr * 0.7, S * 0.1, { points: 18, alpha: 0.8 });
         this._flare(x, floor, tr * (last ? 6 : 3.4), tr * (last ? 1.7 : 1), '#ffd92e', 1, 0, S * (last ? 0.34 : 0.16));
-        this._burstBits(x, floor, last ? 34 : 14, tk, ELECTRIC, { angle: [-Math.PI, 0], gravity: 900, speed: [180, 560], life: [0.3, 0.65] });
-        this._shake(last ? 15 : 7, k); if (i === 0 || last) this._hit(targetEl);
+        this._burstBits(x, floor, last ? 28 : 10, tk, ELECTRIC, { angle: [-Math.PI, 0], gravity: 900, speed: [180, 560], life: [0.3, 0.65] });
+        this._shake(last ? 14 : 6, k); if (i === 0 || last) this._hit(targetEl);
         if (last) this._ring({ x: tx, y: floor, from: tr * 0.4, to: tr * 3.2, life: S * 0.3, k: tk, width: 13, layers: makeLayers(ELECTRIC, 5, 1.3, 0.3) });
       }));
-      this._emit(S * HIT, S * 0.92, 0.05, () => this._crackle(aim, 2));
+      this._emit(S * HIT, S * 0.88, 0.07, () => this._crackle(aim, 1, 1.12));
     },
     fire_spin({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k, floor } = caster, { cx: tx, cy: ty, radius: tr, k: tk } = aim, embers = ['#ff6e14', '#ffd02b', '#ffe98a', '#fffbe0'];
-      this._gather(cx, cy, radius, k, S, embers); this._addPillar(caster, S, FIRE, { size: 0.86, down: [0.3, 0.55] });
+      this._gather(cx, cy, radius, k, S, embers); this._addPillar(caster, S, FIRE, { size: 0.6, down: [0.26, 0.45] });
       this._flare(cx, floor, radius * 4.2, radius * 1.1, '#ff6e14', 0.8, 0, S * 0.5);
-      const steps = 7;
+      const steps = 4;
       for (let i = 0; i < steps; i++) { const t = (i + 0.7) / (steps + 0.4), at = { cx: lerp(cx, tx, t), floor: lerp(floor, aim.floor, t), radius: radius * 0.4 }, when = lerp(CHARGE, HIT, t); this._after(S * when, () => { this._addPillar(at, S * 0.3, FIRE, { up: [0, 0.18], down: [0.3, 1], front: i % 2 === 0 }); this._burstBits(at.cx, at.floor, 4, k, embers, { angle: [-Math.PI * 0.8, -Math.PI * 0.2], gravity: -120, speed: [120, 380] }); }); }
       const spiral = { up: [HIT - 0.02, HIT + 0.12], down: [RELEASE, 0.99] };
-      [false, true].forEach((front) => this._addFlame({ mode: 3, front, colors: FIRE, from: { x: tx, y: aim.floor + tr * 0.12 }, radius: tr * 1.04, life: S, seed: 7, update: (f, p) => { f.power = ramp(p, ...spiral.up) * (1 - ramp(p, ...spiral.down)); } }));
-      [0, 2.1, 4.2].forEach((phase, i) => this.ribbons.push({ delay: S * HIT, age: 0, life: S * 0.5, layers: LAYERS.fire, front: true, build: (q) => { const grow = ramp(q, 0, 0.2) * (1 - ramp(q, 0.82, 1)), rise = (q * 1.6 + i * 0.34) % 1; return [Array.from({ length: 40 }, (_, n) => { const s = n / 39, h = rise * 2.3 + s * 0.45, a = phase + s * 3.6 + q * S * 9, reach = tr * (0.86 + h * 0.3), depth = Math.sin(a), edge = Math.min(1, rise * 6, (1 - rise) * 4); return { x: tx + Math.cos(a) * reach, y: aim.floor - h * tr + depth * reach * 0.2, w: 15 * tk * grow * edge * Math.sin(Math.PI * s) * (0.5 + 0.5 * Math.abs(depth)), back: depth < 0 }; })]; } }));
-      this._after(S * HIT, () => { this._shake(9, k); this._hit(targetEl); this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * 2.8, life: S * 0.3, k: tk, layers: LAYERS.fire }); this._flare(tx, aim.floor, tr * 5.6, tr * 1.6, '#ff6e14', 1, 0, S * 0.62); this._flare(tx, ty, tr * 5, tr * 5, '#ff6e14', 0.55, 0, S * 0.62); });
-      this._emit(S * HIT, S * 0.84, 0.02, () => { const a = Math.random() * TAU; this._bit({ x: tx + Math.cos(a) * tr * rand(1, 1.8), y: aim.floor - Math.random() * tr * 1.4, vx: -Math.sin(a) * 340 * tk, vy: rand(-420, -140) * tk, drag: 1.2, size: rand(2, 8) * tk, color: pick(embers), life: rand(0.3, 0.65), front: Math.sin(a) > 0 }); });
+      [false, true].forEach((front) => this._addFlame({ mode: 3, front, colors: FIRE, from: { x: tx, y: aim.floor + tr * 0.12 }, radius: tr * 0.94, life: S, seed: 7, alpha: front ? 0.62 : 1, update: (f, p) => { f.power = ramp(p, ...spiral.up) * (1 - ramp(p, ...spiral.down)); } }));
+      [0, 2.1, 4.2].forEach((phase, i) => this.ribbons.push({ delay: S * HIT, age: 0, life: S * 0.5, layers: LAYERS.fire, front: true, build: (q) => { const grow = ramp(q, 0, 0.2) * (1 - ramp(q, 0.82, 1)), rise = (q * 1.6 + i * 0.34) % 1; return [Array.from({ length: 40 }, (_, n) => { const s = n / 39, h = rise * 2.3 + s * 0.45, a = phase + s * 3.6 + q * S * 9, reach = tr * (0.86 + h * 0.3), depth = Math.sin(a), edge = Math.min(1, rise * 6, (1 - rise) * 4); return { x: tx + Math.cos(a) * reach, y: aim.floor - h * tr + depth * reach * 0.2, w: 9 * tk * grow * edge * Math.sin(Math.PI * s) * (0.5 + 0.5 * Math.abs(depth)), back: depth < 0 }; })]; } }));
+      this._after(S * HIT, () => { this._shake(9, k); this._hit(targetEl); this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * 2.5, life: S * 0.3, k: tk, layers: LAYERS.fire }); this._flare(tx, aim.floor, tr * 5.6, tr * 1.6, '#ff6e14', 1, 0, S * 0.62); this._flare(tx, ty, tr * 5, tr * 5, '#ff6e14', 0.55, 0, S * 0.62); });
+      this._emit(S * HIT, S * 0.8, 0.034, () => { const a = Math.random() * TAU; this._bit({ x: tx + Math.cos(a) * tr * rand(1, 1.8), y: aim.floor - Math.random() * tr * 1.4, vx: -Math.sin(a) * 340 * tk, vy: rand(-420, -140) * tk, drag: 1.2, size: rand(2, 8) * tk, color: pick(embers), life: rand(0.3, 0.65), front: Math.sin(a) > 0 }); });
       this._after(S * 0.6, () => { this._shake(7, k); this._hit(targetEl); });
-      this._emit(S * 0.76, S * 0.88, S * 0.024, () => this._puff(tx + spread(tr * 1.4), ty - rand(0, 1.2) * tr, tk, SMOKE, { vx: spread(60) * tk, vy: rand(-120, -60) * tk, size: rand(16, 28) * tk, grow: rand(24, 40) * tk, alpha: 0.5, life: S * rand(0.14, 0.2) }));
+      this._emit(S * 0.76, S * 0.88, S * 0.04, () => this._puff(tx + spread(tr * 1.4), ty - rand(0, 1.2) * tr, tk, SMOKE, { vx: spread(60) * tk, vy: rand(-120, -60) * tk, size: rand(16, 28) * tk, grow: rand(24, 40) * tk, alpha: 0.4, front: false, life: S * rand(0.14, 0.2) }));
     },
     flame_dive({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, { cx: tx, cy: ty, radius: tr, k: tk, floor } = aim, embers = ['#ff6e14', '#ffd02b', '#ffe98a', '#fffbe0'], LAND = 0.38;
       const apex = { x: lerp(cx, tx, 0.42), y: Math.min(cy, ty) - radius * 3.1 };
       const path = (t) => ({ x: (1 - t) ** 2 * cx + 2 * t * (1 - t) * apex.x + t * t * tx, y: (1 - t) ** 2 * cy + 2 * t * (1 - t) * apex.y + t * t * ty });
       const travel = (p) => clamp01((p - CHARGE) / (LAND - CHARGE)) ** 1.25, head = { x: cx, y: cy }, tail = { x: cx, y: cy };
-      this._gather(cx, cy, radius, k, S, embers); this._addPillar(caster, S, FIRE, { size: 1, down: [0.2, 0.42] });
+      this._gather(cx, cy, radius, k, S, embers); this._addPillar(caster, S, FIRE, { size: 0.7, down: [0.18, 0.36] });
       this._flare(cx, caster.floor, radius * 4.4, radius * 1.2, '#ff6e14', 0.85, 0, S * 0.36);
-      this._addFlame({ mode: 0, front: true, colors: FIRE, from: tail, to: head, radius: radius * 1.05, life: S * (LAND + 0.03), update: (f, q) => { const p = q * (LAND + 0.03); Object.assign(head, path(travel(p))); Object.assign(tail, path(Math.max(0, travel(p) - 0.36))); f.head = p > CHARGE ? 1.12 : 0; f.tail = -0.2; } });
-      this._addFlame({ mode: 2, front: true, colors: FIRE, from: head, radius, life: S * (LAND + 0.01), update: (f, q) => { f.power = 0.72 * ramp(q, 0.12, 0.42); } });
+      this._addFlame({ mode: 0, front: true, colors: FIRE, from: tail, to: head, radius: radius * 0.72, life: S * (LAND + 0.03), update: (f, q) => { const p = q * (LAND + 0.03); Object.assign(head, path(travel(p))); Object.assign(tail, path(Math.max(0, travel(p) - 0.36))); f.head = p > CHARGE ? 1.12 : 0; f.tail = -0.2; } });
+      this._addFlame({ mode: 2, colors: FIRE, from: head, radius, life: S * (LAND + 0.01), update: (f, q) => { f.front = q * (LAND + 0.01) > CHARGE + 0.03; f.power = 0.5 * ramp(q, 0.12, 0.42); } });
       this._emit(S * CHARGE, S * LAND, 0.01, () => this._burstBits(head.x, head.y, 2, k, embers, { speed: [60, 300], life: [0.25, 0.55] }));
       this._emit(S * 0.28, S * LAND, 0.012, (q) => { const off = spread(tr * 1.6), from = path(0.55 + q * 0.2), to = path(0.75 + q * 0.25); this._needle(from.x + off, from.y, to.x + off, to.y, rand(4, 9) * k, LAYERS.fire, S * 0.1); });
       this._after(S * LAND, () => {
-        this._shake(17, k); this._hit(targetEl); this._star(tx, ty, tr * 2.3, S * 0.2, { colors: FIRE, points: 24, front: false });
-        this._burstBits(tx, ty, 50, tk, embers, { speed: [260, 860], life: [0.3, 0.8], angle: [-Math.PI * 1.08, Math.PI * 0.08] });
-        [[3.6, 0, 16], [2.4, 0.05, 11]].forEach(([size, delay, width]) => this._ring({ x: tx, y: floor, from: tr * 0.4, to: tr * size, delay: S * delay, life: S * 0.32, k: tk, width, layers: LAYERS.fire }));
+        this._shake(14, k); this._hit(targetEl); this._impact(tx, ty, tr * 2, S, FIRE, 24);
+        this._burstBits(tx, ty, 34, tk, embers, { speed: [260, 860], life: [0.3, 0.8], angle: [-Math.PI * 1.08, Math.PI * 0.08] });
+        [[3, 0, 11], [2, 0.05, 8]].forEach(([size, delay, width]) => this._ring({ x: tx, y: floor, from: tr * 0.4, to: tr * size, delay: S * delay, life: S * 0.32, k: tk, width, layers: LAYERS.fire }));
         this._flare(tx, floor, tr * 6.4, tr * 1.8, '#ff6e14', 1, 0, S * 0.5);
-        [-1, 1].forEach((side) => [0.9, 1.7, 2.4].forEach((away, i) => this._after(S * 0.035 * i, () => this._addPillar({ cx: tx + side * tr * away, floor, radius: tr * (0.62 - i * 0.12) }, S * 0.36, FIRE, { up: [0, 0.14], down: [0.25, 1], front: i % 2 === 0 }))));
-        for (let i = 0; i < 10; i++) this._puff(tx + spread(tr * 1.4), floor, tk, DUST, { vx: sign() * rand(90, 340) * tk, vy: rand(-60, -12) * tk, size: rand(16, 30) * tk, grow: rand(26, 50) * tk, life: S * rand(0.26, 0.46), front: Math.random() > 0.5 });
+        [-1, 1].forEach((side) => [1.25].forEach((away, i) => this._after(S * 0.035 * i, () => this._addPillar({ cx: tx + side * tr * away, floor, radius: tr * 0.45 }, S * 0.36, FIRE, { up: [0, 0.14], down: [0.25, 1] }))));
+        for (let i = 0; i < 7; i++) this._puff(tx + spread(tr * 1.4), floor, tk, DUST, { vx: sign() * rand(90, 340) * tk, vy: rand(-60, -12) * tk, size: rand(16, 30) * tk, grow: rand(26, 50) * tk, alpha: 0.5, life: S * rand(0.26, 0.42), front: Math.random() > 0.75 });
       });
-      this._addFlame({ mode: 0, front: true, colors: FIRE, to: { x: tx, y: ty }, from: { x: tx, y: ty }, radius: tr, life: S, update: (f, p) => { f.impact = 1.2 * ramp(p, LAND - 0.01, LAND + 0.05) * (1 - ramp(p, 0.7, 0.98)); } });
-      this._emit(S * 0.74, S * 0.86, S * 0.022, () => this._puff(tx + spread(tr * 1.8), ty - rand(0, 1) * tr, tk, SMOKE, { vx: spread(60) * tk, vy: rand(-120, -60) * tk, size: rand(16, 30) * tk, grow: rand(24, 44) * tk, alpha: 0.5, life: S * rand(0.14, 0.22) }));
+      this._addFlame({ mode: 0, colors: FIRE, to: { x: tx, y: ty + tr * 0.3 }, from: { x: tx, y: ty }, radius: tr * 0.9, life: S, update: (f, p) => { f.impact = 1.2 * ramp(p, LAND - 0.01, LAND + 0.05) * (1 - ramp(p, 0.62, 0.92)); } });
+      this._emit(S * 0.74, S * 0.86, S * 0.04, () => this._puff(tx + spread(tr * 1.8), ty - rand(0, 1) * tr, tk, SMOKE, { vx: spread(60) * tk, vy: rand(-120, -60) * tk, size: rand(16, 30) * tk, grow: rand(24, 44) * tk, alpha: 0.4, front: false, life: S * rand(0.14, 0.22) }));
     },
     shadow_orb({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k, floor } = caster, { cx: tx, cy: ty, radius: tr, k: tk } = aim, heading = Math.atan2(ty - cy, tx - cx), [ux, uy] = [Math.cos(heading), Math.sin(heading)];
       const start = { x: cx + ux * radius * 1.05, y: cy + uy * radius * 1.05 }, orb = { ...start }, LAUNCH = 0.2, travel = (p) => clamp01((p - LAUNCH) / (HIT - LAUNCH)) ** 1.3, at = (t) => ({ x: lerp(start.x, tx, t), y: lerp(start.y, ty, t) }), shards = ['#9444f2', '#c98fff', '#3c1380'];
       this._gather(start.x, start.y, radius * 1.15, k, S, ['#c98fff', '#9444f2', '#f0dcff'], LAUNCH);
-      this._addPillar(caster, S, VIOLET, { size: 0.95, alpha: 0.6, down: [0.3, 0.55] });
+      this._addPillar(caster, S, VIOLET, { size: 0.7, alpha: 0.5, down: [0.3, 0.55] });
       this._flare(start.x, start.y, radius * 4, radius * 4, '#9444f2', 0.8, 0, S * 0.28); this._flare(cx, floor, radius * 4, radius * 1.1, '#9444f2', 0.7, 0, S * 0.5);
-      this._addFlame({ mode: 2, detail: true, front: true, colors: SHADOW, from: orb, radius, life: S * (HIT + 0.01), update: (f, q) => { const p = q * (HIT + 0.01); Object.assign(orb, at(travel(p))); f.power = 0.68 * ramp(p, 0.02, LAUNCH) * (1 + Math.sin(f.age * 34) * 0.05); } });
-      [0.5, -0.6].forEach((tilt, i) => this.ribbons.push({ age: 0, life: S * HIT, layers: LAYERS.shadow, front: true, build: (q) => { const r = radius * 0.98 * ramp(q * HIT, 0.03, LAUNCH); return [Array.from({ length: 34 }, (_, n) => { const s = n / 33, a = s * 4.6 + q * S * HIT * 22 * (i ? -1 : 1), [ex, ey] = [Math.cos(a) * r, Math.sin(a) * r * 0.32]; return { x: orb.x + ex * Math.cos(tilt) - ey * Math.sin(tilt), y: orb.y + ex * Math.sin(tilt) + ey * Math.cos(tilt), w: 9 * k * Math.sin(Math.PI * s) }; })]; } }));
-      [-1, 0, 1].forEach((lane) => this.ribbons.push({ delay: S * LAUNCH, age: 0, life: S * (HIT - LAUNCH + 0.08), layers: LAYERS.shadow, front: true, build: (q) => { const p = LAUNCH + q * (HIT - LAUNCH + 0.08), [a, b] = [travel(p - 0.075), travel(p)]; if (b - a < 0.01) return []; return [Array.from({ length: 20 }, (_, n) => { const s = n / 19, c = at(lerp(a, b, s)), across = lane * radius * 0.38 * s + Math.sin(s * 7 - q * 20 + lane * 2) * radius * 0.1; return { x: c.x - uy * across, y: c.y + ux * across, w: radius * (lane ? 0.2 : 0.42) * s ** 1.2 }; })]; } }));
+      this._addFlame({ mode: 2, detail: true, front: true, colors: SHADOW, from: orb, radius, life: S * (HIT + 0.01), update: (f, q) => { const p = q * (HIT + 0.01); Object.assign(orb, at(travel(p))); f.power = 0.5 * ramp(p, 0.02, LAUNCH) * (1 + Math.sin(f.age * 34) * 0.05); } });
+      [0.5, -0.6].forEach((tilt, i) => this.ribbons.push({ age: 0, life: S * HIT, layers: LAYERS.shadow, front: true, build: (q) => { const r = radius * 0.74 * ramp(q * HIT, 0.03, LAUNCH); return [Array.from({ length: 34 }, (_, n) => { const s = n / 33, a = s * 4.6 + q * S * HIT * 22 * (i ? -1 : 1), [ex, ey] = [Math.cos(a) * r, Math.sin(a) * r * 0.32]; return { x: orb.x + ex * Math.cos(tilt) - ey * Math.sin(tilt), y: orb.y + ex * Math.sin(tilt) + ey * Math.cos(tilt), w: 6 * k * Math.sin(Math.PI * s) }; })]; } }));
+      [-1, 0, 1].forEach((lane) => this.ribbons.push({ delay: S * LAUNCH, age: 0, life: S * (HIT - LAUNCH + 0.08), layers: LAYERS.shadow, front: true, build: (q) => { const p = LAUNCH + q * (HIT - LAUNCH + 0.08), [a, b] = [travel(p - 0.075), travel(p)]; if (b - a < 0.01) return []; return [Array.from({ length: 20 }, (_, n) => { const s = n / 19, c = at(lerp(a, b, s)), across = lane * radius * 0.28 * s + Math.sin(s * 7 - q * 20 + lane * 2) * radius * 0.1; return { x: c.x - uy * across, y: c.y + ux * across, w: radius * (lane ? 0.12 : 0.26) * s ** 1.2 }; })]; } }));
       this._after(S * LAUNCH, () => this._ring({ x: start.x, y: start.y, from: radius * 0.3, to: radius * 1.5, ratio: 0.4, rot: heading + Math.PI / 2, split: false, life: S * 0.16, k, width: 9 }));
       this._emit(S * LAUNCH, S * HIT, 0.012, () => this._burstBits(orb.x, orb.y, 2, k, shards, { speed: [40, 220] }));
       this._after(S * HIT, () => {
-        this._shake(13, k); this._hit(targetEl); this._star(tx, ty, tr * 2.4, S * 0.24, { colors: ['#c98fff', '#9444f2', '#3c1380', '#1f0a4a'], points: 24 });
-        this._flare(tx, ty, tr * 5.4, tr * 5.4, '#9444f2', 0.9, 0, S * 0.5); this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * 3, life: S * 0.32, k: tk });
-        [2.1, 1.4].forEach((size, i) => this._ring({ x: tx, y: ty, from: tr * 0.3, to: tr * size, ratio: 0.42, rot: heading + Math.PI / 2, split: false, delay: S * 0.05 * i, life: S * 0.28, k: tk, width: 12 }));
-        for (let i = 0; i < Math.round(30 * this.density); i++) { const a = Math.random() * TAU, v = rand(180, 640) * tk; this._bit({ x: tx, y: ty, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.6, size: rand(5, 13) * tk, color: pick(['#3c1380', '#6423bd']), shine: pick(['#9444f2', '#c98fff']), life: rand(0.35, 0.8), spin: sign() * rand(4, 12) }); }
+        this._shake(10, k); this._hit(targetEl); this._impact(tx, ty, tr * 1.8, S, VIOLET, 24);
+        this._flare(tx, ty, tr * 5.4, tr * 5.4, '#9444f2', 0.9, 0, S * 0.5); this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * 2.5, life: S * 0.32, k: tk });
+        [1.55].forEach((size, i) => this._ring({ x: tx, y: ty, from: tr * 0.3, to: tr * size, ratio: 0.42, rot: heading + Math.PI / 2, split: false, delay: S * 0.05 * i, life: S * 0.28, k: tk, width: 7 }));
+        for (let i = 0; i < Math.round(16 * this.density); i++) { const a = Math.random() * TAU, v = rand(180, 640) * tk; this._bit({ x: tx, y: ty, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 2.6, size: rand(4, 9) * tk, color: pick(['#3c1380', '#6423bd']), shine: pick(['#9444f2', '#c98fff']), life: rand(0.35, 0.8), spin: sign() * rand(4, 12) }); }
       });
       const core = { x: tx, y: ty };
-      this._addFlame({ mode: 2, detail: true, front: true, colors: SHADOW, from: core, radius: tr, life: S, alpha: 0.9, update: (f, p) => { f.power = p < HIT ? 0 : 1.15 * ramp(p, HIT, HIT + 0.07) * (1 - ramp(p, 0.5, 0.86)); } });
-      this._emit(S * 0.4, S * 0.78, 0.022, () => { const a = Math.random() * TAU, d = tr * rand(1.4, 2.4); this._bit({ x: tx + Math.cos(a) * d, y: ty + Math.sin(a) * d, vx: -Math.cos(a) * d * 3, vy: -Math.sin(a) * d * 3, size: rand(3, 8) * tk, color: pick(shards), life: 0.3 }); });
+      this._addFlame({ mode: 2, detail: true, colors: SHADOW, from: core, radius: tr, life: S, alpha: 0.9, update: (f, p) => { f.power = p < HIT ? 0 : 0.95 * ramp(p, HIT, HIT + 0.07) * (1 - ramp(p, 0.5, 0.86)); } });
+      this._emit(S * 0.4, S * 0.7, 0.045, () => { const a = Math.random() * TAU, d = tr * rand(1.4, 2.4); this._bit({ x: tx + Math.cos(a) * d, y: ty + Math.sin(a) * d, vx: -Math.cos(a) * d * 3, vy: -Math.sin(a) * d * 3, size: rand(3, 8) * tk, color: pick(shards), life: 0.3 }); });
     },
     mind_crush({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k, floor } = caster, { cx: tx, cy: ty, radius: tr, k: tk } = aim, SLAM = 0.7, height = Math.max(tr * 0.35, Math.min(tr * 1.15, ty - tr * 1.05));
@@ -1252,23 +1379,23 @@ void main() {
       const lift = (p) => { if (!moves) return 0; if (p < SLAM - 0.06) return height * ramp(p, 0.26, 0.46) + Math.sin(p * 60) * tr * 0.025 * ramp(p, 0.4, 0.5); return height * (1 - clamp01((p - SLAM + 0.06) / 0.06) ** 2.2); };
       const turn = (p) => (p < SLAM - 0.06 ? Math.sin(p * 21) * 7 * ramp(p, 0.28, 0.46) : 0);
       if (moves) { const frames = Array.from({ length: 61 }, (_, i) => ({ transform: `translateY(${-lift(i / 60).toFixed(2)}px) rotate(${turn(i / 60).toFixed(2)}deg)` })); this._animate(targetEl, frames, S * 1000, 'linear'); }
-      this._gather(cx, cy, radius, k, S, VIOLET.slice(1)); this._addPillar(caster, S, VIOLET, { size: 1.05, alpha: 0.72, down: [0.72, 0.95] });
+      this._gather(cx, cy, radius, k, S, VIOLET.slice(1)); this._addPillar(caster, S, VIOLET, { size: 0.8, alpha: 0.5, down: [0.72, 0.95] });
       this._flare(cx, floor, radius * 4.4, radius * 1.2, '#9b3dff', 0.8, 0, S * 0.85);
       const heading = Math.atan2(ty - cy, tx - cx);
       for (let i = 0; i < 5; i++) { const t = (i + 1) / 5.4; this._ring({ x: lerp(cx, tx, t), y: lerp(cy, ty, t), from: radius * 0.2, to: radius * 0.95, ratio: 0.42, rot: heading + Math.PI / 2, split: false, delay: S * lerp(CHARGE, 0.27, t), life: S * 0.14, k, width: 7 }); }
-      [-0.62, 0, 0.62].forEach((level, i) => this.ribbons.push({ delay: S * 0.25, age: 0, life: S * (SLAM - 0.25), layers: LAYERS.violet, front: true, build: (q) => { const p = 0.25 + q * (SLAM - 0.25), grab = 2.1 - 1.12 * ramp(p, 0.25, 0.36), reach = tr * grab * (i === 1 ? 1.08 : 0.9), spin = p * S * 9 * (i === 1 ? -1 : 1), y = ty - lift(p) + level * tr; return [0, Math.PI].map((phase) => Array.from({ length: 36 }, (_, n) => { const s = n / 35, a = phase + spin + s * 2.75, depth = Math.sin(a); return { x: tx + Math.cos(a) * reach, y: y + depth * reach * 0.24, w: 13 * tk * ramp(q, 0, 0.1) * Math.sin(Math.PI * s) ** 0.6 * (0.6 + 0.4 * Math.abs(depth)), back: depth < 0 }; })); } }));
+      [-0.62, 0, 0.62].forEach((level, i) => this.ribbons.push({ delay: S * 0.25, age: 0, life: S * (SLAM - 0.25), layers: LAYERS.violet, front: true, build: (q) => { const p = 0.25 + q * (SLAM - 0.25), grab = 2.1 - 1.12 * ramp(p, 0.25, 0.36), reach = tr * grab * (i === 1 ? 1.08 : 0.9), spin = p * S * 9 * (i === 1 ? -1 : 1), y = ty - lift(p) + level * tr; return [0, Math.PI].map((phase) => Array.from({ length: 36 }, (_, n) => { const s = n / 35, a = phase + spin + s * 2.75, depth = Math.sin(a); return { x: tx + Math.cos(a) * reach, y: y + depth * reach * 0.24, w: 9 * tk * ramp(q, 0, 0.1) * Math.sin(Math.PI * s) ** 0.6 * (0.6 + 0.4 * Math.abs(depth)), back: depth < 0 }; })); } }));
       const veil = { x: tx, y: aim.floor };
       this._addFlame({ mode: 1, colors: VIOLET, from: veil, radius: tr * 0.95, life: S, alpha: 0.7, update: (f, p) => { veil.y = aim.floor - lift(p) * 0.85; f.power = ramp(p, 0.25, 0.38) * (1 - ramp(p, SLAM - 0.04, SLAM + 0.02)); } });
-      this._spawnRocks(aim, S * (SLAM / RELEASE), 12);
+      this._spawnRocks(aim, S * (SLAM / RELEASE), 9);
       this._emit(S * 0.28, S * (SLAM - 0.06), 0.025, () => this._bit({ x: tx + spread(tr * 2.6), y: aim.floor + spread(tr * 0.3), vy: rand(-320, -120) * tk, size: rand(3, 8) * tk, color: pick(['#9b3dff', '#d88cff']), shine: '#faf0ff', life: rand(0.3, 0.6), front: Math.random() > 0.4, spin: sign() * rand(2, 6) }));
-      this._emit(S * (SLAM - 0.06), S * SLAM, 0.008, () => { const x = tx + spread(tr * 1.8); this._needle(x, ty - height - tr * rand(0.6, 1.4), x, ty + tr * rand(0, 0.6), rand(4, 9) * tk, LAYERS.violet, S * 0.09); });
+      this._emit(S * (SLAM - 0.06), S * SLAM, 0.014, () => { const x = tx + spread(tr * 1.8); this._needle(x, ty - height - tr * rand(0.6, 1.4), x, ty + tr * rand(0, 0.6), rand(4, 9) * tk, LAYERS.violet, S * 0.09); });
       this._after(S * HIT, () => this._shake(5, k));
       this._after(S * SLAM, () => {
-        this._shake(18, k); this._hit(targetEl); this._star(tx, aim.floor - tr * 0.3, tr * 2.3, S * 0.18, { colors: VIOLET, points: 24, front: false });
-        [[3.7, 0, 17], [2.5, 0.04, 12], [1.6, 0.08, 8]].forEach(([size, delay, width]) => this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * size, delay: S * delay, life: S * 0.24, k: tk, width }));
+        this._shake(15, k); this._hit(targetEl); this._star(tx, aim.floor - tr * 0.3, tr * 2.1, S * 0.18, { colors: VIOLET, points: 24, front: false, alpha: 0.8 });
+        [[3, 0, 12], [2, 0.05, 8]].forEach(([size, delay, width]) => this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * size, delay: S * delay, life: S * 0.24, k: tk, width }));
         this._flare(tx, aim.floor, tr * 6.4, tr * 1.8, '#9b3dff', 1, 0, S * 0.28);
-        this._burstBits(tx, aim.floor, 40, tk, VIOLET.slice(1), { angle: [-Math.PI, 0], speed: [240, 760], gravity: 700, life: [0.3, 0.7] });
-        for (let i = 0; i < 12; i++) this._puff(tx + spread(tr * 1.4), aim.floor, tk, DUST, { vx: sign() * rand(90, 380) * tk, vy: rand(-70, -12) * tk, size: rand(16, 30) * tk, grow: rand(26, 50) * tk, life: S * rand(0.18, 0.3), front: Math.random() > 0.4 });
+        this._burstBits(tx, aim.floor, 28, tk, VIOLET.slice(1), { angle: [-Math.PI, 0], speed: [240, 760], gravity: 700, life: [0.3, 0.7] });
+        for (let i = 0; i < 7; i++) this._puff(tx + spread(tr * 1.4), aim.floor, tk, DUST, { vx: sign() * rand(90, 380) * tk, vy: rand(-70, -12) * tk, size: rand(16, 30) * tk, grow: rand(26, 50) * tk, alpha: 0.55, life: S * rand(0.18, 0.3), front: Math.random() > 0.75 });
       });
     },
   };

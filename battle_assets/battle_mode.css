@@ -1,5 +1,6 @@
 /* GSAT Vocab Battle Mode CSS (3-in-1: BattleStageBG v9 + 384px HD Sprites + 14-Skill WebGL BattleVFXEngine) */
 .bm-fighter-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+@media(min-width:760px){.bm-fighter-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:520px){.bm-fighter-grid{grid-template-columns:1fr}}
 .bm-f-card{
   display:flex;align-items:center;gap:12px;padding:10px 12px;
@@ -13,7 +14,7 @@
 .bm-f-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--main) 14%,transparent);color:var(--main)}
 .bm-f-desc{font-size:12px;color:var(--sub);margin-top:2px;line-height:1.4}
 
-.bm-wrap{margin:0 -20px;overflow:hidden}
+.bm-wrap{margin:0 -20px;overflow:hidden;background:#140c16}
 .bm-arena{
   position:relative;height:200px;overflow:hidden;container-type:size;
   background:#140c16;user-select:none;-webkit-user-select:none;transform-origin:center center;
@@ -26,7 +27,7 @@
 
 /* 血量：小小一條疊在畫面上方 */
 .bm-hud{position:absolute;inset:6px 10px auto;z-index:31;display:flex;justify-content:space-between;pointer-events:none;color:#fff;font-size:12px;line-height:1.3;text-shadow:0 1px 2px #000,0 0 3px #000}
-.bm-hud>div{width:34%}.bm-hud>div+div{text-align:right}.bm-hud>div>span{white-space:nowrap}.bm-hud i{font-style:normal;font-variant-numeric:tabular-nums}
+.bm-hud>div{width:34%;position:relative}.bm-hud>div+div{text-align:right}.bm-hud>div>span{white-space:nowrap}.bm-hud i{font-style:normal;font-variant-numeric:tabular-nums}
 
 /* Fighters aligned with BattleStageBG v9 z-index:10 & floor parallax */
 .bm-fighter{
@@ -39,6 +40,7 @@
 }
 .bm-fighter .bm-shadow{position:absolute;bottom:-1%;left:50%;transform:translateX(-50%);width:92%;height:17%;border-radius:50%;background:radial-gradient(closest-side,rgba(8,4,14,.72),rgba(8,4,14,.42) 45%,rgba(8,4,14,0))}
 .bm-fighter canvas{position:relative;z-index:2;width:100%;height:100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,.24))}
+.bm-fighter canvas.big{position:absolute;width:138.542%;height:129.167%;left:-9.375%;top:-26.042%;max-width:none}
 .bm-fighter.left{left:clamp(6px,4vw,38px)}
 .bm-fighter.right{right:clamp(6px,4vw,38px);bottom:14px}
 .bm-fighter.left.lunge{animation:bm-lunge .64s cubic-bezier(.18,.88,.32,1)}
@@ -56,6 +58,7 @@
 .bm-banner.fin{background:linear-gradient(90deg,#7a1f3d,#b45309);border-color:#ffe14d}
 .bm-banner.fin-blue{background:linear-gradient(90deg,#0369a1,#4f46e5);border-color:#7dd3fc}
 .bm-banner.fin-boss{background:linear-gradient(90deg,#4c1d95,#7e22ce);border-color:#e9d5ff}
+.bm-banner.fin-fairy{background:linear-gradient(90deg,#9d2f63,#5b6fc4);border-color:#ffd1e2}
 @keyframes bm-ban{0%{opacity:0;transform:translateX(-50%) translateY(8px)}14%,78%{opacity:1;transform:translateX(-50%) translateY(0)}100%{opacity:0;transform:translateX(-50%) translateY(-4px)}}
 
 .bm-pop{
@@ -66,6 +69,7 @@
 .bm-pop .n{display:block;font-size:clamp(22px,5.6vw,38px)}
 .bm-pop .l{display:block;font-size:clamp(11px,2.5vw,14px)}
 .bm-pop.crit{color:#ffe14d}.bm-pop.fire{color:#fdba74}.bm-pop.blue{color:#7dd3fc}.bm-pop.light{color:#fff}.bm-pop.boss{color:#f0abfc}
+.bm-pop.fairy{color:#ffb3cf}
 .bm-pop.fin .n{font-size:clamp(28px,7vw,46px)}
 @keyframes bm-pop{0%{opacity:0;transform:translate(-50%,14px) scale(.5)}18%{opacity:1;transform:translate(-50%,0) scale(1.2)}34%{transform:translate(-50%,-6px) scale(1)}78%{opacity:1;transform:translate(-50%,-16px) scale(1)}100%{opacity:0;transform:translate(-50%,-28px) scale(.92)}}
 
@@ -76,6 +80,8 @@
   animation:bm-ko .42s cubic-bezier(.18,.89,.32,1.28);
 }
 .bm-ko.mega{color:#7dd3fc;text-shadow:0 6px 24px rgba(0,0,0,.7),0 0 32px rgba(56,189,248,.9)}
+.bm-ko.mega.sun{top:36%;left:58%;white-space:nowrap;font-size:clamp(28px,7.4vw,48px);color:#ffd76a;text-shadow:0 6px 24px rgba(0,0,0,.7),0 0 32px rgba(255,122,20,.95)}
+.bm-ko.mega.sun.fairy{color:#ffc4da;text-shadow:0 6px 24px rgba(0,0,0,.7),0 0 32px rgba(255,120,175,.95)}
 .bm-ko.lose{color:#f0abfc;text-shadow:0 6px 24px rgba(0,0,0,.7),0 0 32px rgba(192,132,252,.9)}
 @keyframes bm-ko{0%{opacity:0;transform:translate(-50%,-50%) scale(2.2)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 
@@ -85,12 +91,23 @@
 .bm-hp-fill{position:absolute;inset:0;right:auto;background:#2fc488;transition:width .38s cubic-bezier(.22,1,.36,1),background-color .3s ease}
 .bm-hud>div+div .bm-hp-ghost,.bm-hud>div+div .bm-hp-fill{left:auto;right:0}
 .bm-hp-fill.warn{background:#e2a308}.bm-hp-fill.low{background:#ef4a5c}
-.bm-mega-dots{display:flex;gap:4px;margin-top:4px}.bm-mega-dots[hidden]{display:none}
-.bm-mega-dots i{width:7px;height:7px;border-radius:50%;border:1px solid #bfe6ff;background:rgba(0,0,0,.4)}
-.bm-mega-dots i.on{background:#38bdf8}
+.bm-gem{position:absolute;left:-8px;top:100%;margin-top:-2px;width:clamp(40px,25cqh,62px);aspect-ratio:1;--glow:0}
+.bm-gem i{position:absolute;inset:0;background:url(v8_webp/mega_gem.webp) 0 0/400% 100% no-repeat;opacity:0;transition:opacity .2s ease}
+.bm-gem i:nth-child(2){background-position:33.3333% 0}.bm-gem i:nth-child(3){background-position:66.6667% 0}.bm-gem i:nth-child(4){background-position:100% 0}
+.bm-gem i:first-child,.bm-gem[data-n="1"] i:nth-child(2),.bm-gem[data-n="2"] i:nth-child(3),.bm-gem[data-n="3"] i:nth-child(4){opacity:1}
+.bm-gem::before{content:"";position:absolute;inset:-6%;border-radius:50%;opacity:0;background:conic-gradient(#5ff,#7f8,#fe5,#f95,#f6c,#a7f,#5ff);-webkit-mask:radial-gradient(closest-side,transparent 52%,#000 72%,transparent);mask:radial-gradient(closest-side,transparent 52%,#000 72%,transparent)}
+.bm-gem.bump{animation:bm-gem .25s ease-out}
+.bm-gem.full{animation:bm-gem-full .6s cubic-bezier(.2,.9,.3,1)}.bm-gem.full::before{animation:bm-gem-ring .7s ease-out}
+.bm-gem.dim{animation:bm-gem-dim .45s ease-out}
+.bm-gem.mega::before{animation:bm-gem-breath 2.4s ease-in-out infinite}
+@keyframes bm-gem{50%{transform:scale(1.15)}}
+@keyframes bm-gem-full{0%{transform:scale(1)}35%{transform:scale(1.3);filter:brightness(1.7)}100%{transform:scale(1)}}
+@keyframes bm-gem-ring{0%{opacity:0;transform:scale(.8)}30%{opacity:1}100%{opacity:0;transform:scale(1.7)}}
+@keyframes bm-gem-dim{0%{filter:brightness(1)}40%{filter:brightness(.45)}100%{filter:brightness(1)}}
+@keyframes bm-gem-breath{0%,100%{opacity:.12}50%{opacity:.6}}
 
 /* 畫面和題目之間只留一列：答題前是倒數，答題後是結果和下一題 */
-.bm-line{height:44px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--line)}
+.bm-line{position:relative;z-index:1;background:var(--bg);height:44px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid var(--line)}
 .bm-timer{position:relative;flex:1;height:24px;background:var(--line);overflow:hidden}.bm-timer[hidden],#bmResult[hidden]{display:none}
 .bm-timer>i{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.7)}
 .bm-timer-fill{position:absolute;inset:0;background:#1d6f56;transform-origin:left center;transition:background-color .25s ease}
@@ -108,3 +125,9 @@
 .fight .typ{margin-top:8px;gap:8px;flex-wrap:nowrap}.fight .typ input{height:46px;flex:1 1 60px;font-size:20px}.fight .typ .btn{min-height:46px;padding:4px 12px;flex:none}
 .fight .ans{margin-top:14px}
 .fight .tight .qt{font-size:17px;margin-top:5px}.fight .tight .qz.hint{display:none}.fight .tight .ops{margin-top:5px}.fight .tight .ops button{min-height:40px;font-size:15px;padding-block:3px}
+
+/* 斬殺技蓄力時，背景壓暗（在角色後面） */
+.bm-dark{position:absolute;inset:0;z-index:9;pointer-events:none;opacity:0;transition:opacity .45s ease;background:radial-gradient(ellipse at 60% 62%,rgba(24,6,48,.38) 20%,rgba(10,2,24,.86) 100%)}
+.bm-dark.on{opacity:1}
+
+.bm-dl{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px}.bm-dl [hidden]{display:none}.bm-dl[hidden]{display:none}
