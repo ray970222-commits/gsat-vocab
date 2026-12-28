@@ -771,11 +771,11 @@ export class BattleStageBG {
 
   resize() {
     const w = this.stage.clientWidth, h = this.stage.clientHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, this.maxScale || 3);
     if (!w || !h || (w === this.width && h === this.height && dpr === this.dpr)) return;
     this.width = w; this.height = h; this.dpr = dpr;
     for (const c of [this.canvas, this.front]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); c.getContext('2d').imageSmoothingQuality = 'high'; }
-    const k = Math.min(dpr, 1920 / w, 1.5);        // 原圖寬 1920，畫更大也不會更清楚
+    const k = Math.min(dpr, 1920 / w, w > 700 ? 1.5 : 3); // 手機畫面小，用滿螢幕解析度才不會糊；電腦大畫面維持 1.5 省效能
     this.glCanvas.width = Math.round(w * k); this.glCanvas.height = Math.round(h * k);
     const a = w / h / (16 / 9);
     this.fit = [Math.min(1, a) / OVERSCAN, Math.min(1, 1 / a) / OVERSCAN];

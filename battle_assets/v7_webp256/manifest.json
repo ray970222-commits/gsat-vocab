@@ -1,0 +1,276 @@
+{
+ "pikachu": {
+  "idle": {
+   "file": "v7_webp256/pikachu_idle.webp",
+   "frames": 24,
+   "cols": 6,
+   "rows": 4,
+   "fw": 384,
+   "fh": 384,
+   "fps": 18,
+   "quality": "HD-384-3x3"
+  },
+  "quick_attack": {
+   "file": "v7_webp256/pikachu_quick_attack.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "electro_ball": {
+   "file": "v7_webp256/pikachu_electro_ball.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "thunderbolt": {
+   "file": "v7_webp256/pikachu_thunderbolt.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "finisher": {
+   "file": "v7_webp256/pikachu_finisher.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 25,
+   "quality": "HD-384-3x3"
+  },
+  "hurt": {
+   "file": "v7_webp256/pikachu_hurt.webp",
+   "frames": 32,
+   "cols": 8,
+   "rows": 4,
+   "fw": 256,
+   "fh": 256,
+   "fps": 34
+  },
+  "ko": {
+   "file": "v7_webp256/pikachu_ko.webp",
+   "frames": 35,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 24,
+   "quality": "HD-384-3x3"
+  }
+ },
+ "charizard": {
+  "idle": {
+   "file": "v7_webp256/charizard_idle.webp",
+   "frames": 24,
+   "cols": 6,
+   "rows": 4,
+   "fw": 384,
+   "fh": 384,
+   "fps": 18,
+   "quality": "HD-384-3x3"
+  },
+  "dragon_claw": {
+   "file": "v7_webp256/charizard_dragon_claw.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "flamethrower": {
+   "file": "v7_webp256/charizard_flamethrower.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "fire_blast": {
+   "file": "v7_webp256/charizard_fire_blast.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "finisher": {
+   "file": "v7_webp256/charizard_finisher.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 25,
+   "quality": "HD-384-3x3"
+  },
+  "mega_evolve": {
+   "file": "v7_webp256/charizard_mega_evolve.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 24,
+   "quality": "HD-384-3x3"
+  },
+  "hurt": {
+   "file": "v7_webp256/charizard_hurt.webp",
+   "frames": 32,
+   "cols": 8,
+   "rows": 4,
+   "fw": 256,
+   "fh": 256,
+   "fps": 34
+  },
+  "ko": {
+   "file": "v7_webp256/charizard_ko.webp",
+   "frames": 35,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 24,
+   "quality": "HD-384-3x3"
+  }
+ },
+ "megax": {
+  "idle": {
+   "file": "v7_webp256/megax_idle.webp",
+   "frames": 24,
+   "cols": 6,
+   "rows": 4,
+   "fw": 384,
+   "fh": 384,
+   "fps": 18,
+   "quality": "HD-384-3x3"
+  },
+  "blue_claw": {
+   "file": "v7_webp256/megax_blue_claw.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "dragon_pulse": {
+   "file": "v7_webp256/megax_dragon_pulse.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "flare_blitz": {
+   "file": "v7_webp256/megax_flare_blitz.webp",
+   "frames": 35,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "finisher": {
+   "file": "v7_webp256/megax_finisher.webp",
+   "frames": 36,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 26,
+   "quality": "HD-384-3x3"
+  },
+  "hurt": {
+   "file": "v7_webp256/megax_hurt.webp",
+   "frames": 32,
+   "cols": 8,
+   "rows": 4,
+   "fw": 256,
+   "fh": 256,
+   "fps": 34
+  },
+  "ko": {
+   "file": "v7_webp256/megax_ko.webp",
+   "frames": 35,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 24,
+   "quality": "HD-384-3x3"
+  }
+ },
+ "mewtwo": {
+  "idle": {
+   "file": "v7_webp256/mewtwo_idle.webp",
+   "frames": 24,
+   "cols": 6,
+   "rows": 4,
+   "fw": 384,
+   "fh": 384,
+   "fps": 18,
+   "quality": "HD-384-3x3"
+  },
+  "psychic": {
+   "file": "v7_webp256/mewtwo_psychic.webp",
+   "frames": 35,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 28,
+   "quality": "HD-384-3x3"
+  },
+  "finisher": {
+   "file": "v7_webp256/mewtwo_finisher.webp",
+   "frames": 35,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 26,
+   "quality": "HD-384-3x3"
+  },
+  "hurt": {
+   "file": "v7_webp256/mewtwo_hurt.webp",
+   "frames": 32,
+   "cols": 8,
+   "rows": 4,
+   "fw": 256,
+   "fh": 256,
+   "fps": 34
+  },
+  "ko": {
+   "file": "v7_webp256/mewtwo_ko.webp",
+   "frames": 35,
+   "cols": 6,
+   "rows": 6,
+   "fw": 256,
+   "fh": 256,
+   "fps": 24,
+   "quality": "HD-384-3x3"
+  }
+ }
+}
