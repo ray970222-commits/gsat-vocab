@@ -2,15 +2,16 @@
  "pikachu": {
   "idle": {
    "file": "v8_webp/pikachu_idle.webp",
-   "frames": 24,
-   "cols": 6,
-   "rows": 4,
-   "fw": 270,
-   "fh": 236,
-   "ox": 45,
-   "oy": 125,
+   "frames": 42,
+   "cols": 7,
+   "rows": 6,
+   "fw": 275,
+   "fh": 252,
+   "ox": 40,
+   "oy": 109,
    "cell": 384,
-   "fps": 18
+   "fps": 18,
+   "breath": 14
   },
   "quick_attack": {
    "file": "v8_webp/pikachu_quick_attack.webp",
@@ -88,15 +89,16 @@
  "charizard": {
   "idle": {
    "file": "v8_webp/charizard_idle.webp",
-   "frames": 24,
-   "cols": 6,
-   "rows": 4,
-   "fw": 309,
-   "fh": 254,
-   "ox": 60,
-   "oy": 124,
+   "frames": 42,
+   "cols": 7,
+   "rows": 6,
+   "fw": 322,
+   "fh": 264,
+   "ox": 44,
+   "oy": 113,
    "cell": 384,
-   "fps": 18
+   "fps": 18,
+   "breath": 14
   },
   "dragon_claw": {
    "file": "v8_webp/charizard_dragon_claw.webp",
@@ -186,15 +188,16 @@
  "megax": {
   "idle": {
    "file": "v8_webp/megax_idle.webp",
-   "frames": 24,
-   "cols": 6,
-   "rows": 4,
-   "fw": 309,
-   "fh": 255,
-   "ox": 53,
-   "oy": 124,
+   "frames": 42,
+   "cols": 7,
+   "rows": 6,
+   "fw": 315,
+   "fh": 262,
+   "ox": 44,
+   "oy": 116,
    "cell": 384,
-   "fps": 18
+   "fps": 18,
+   "breath": 14
   },
   "blue_claw": {
    "file": "v8_webp/megax_blue_claw.webp",
@@ -272,15 +275,16 @@
  "mewtwo": {
   "idle": {
    "file": "v8_webp/mewtwo_idle.webp",
-   "frames": 24,
-   "cols": 6,
-   "rows": 4,
-   "fw": 221,
-   "fh": 281,
-   "ox": 127,
-   "oy": 96,
+   "frames": 42,
+   "cols": 7,
+   "rows": 6,
+   "fw": 253,
+   "fh": 279,
+   "ox": 102,
+   "oy": 90,
    "cell": 384,
-   "fps": 18
+   "fps": 18,
+   "breath": 14
   },
   "psychic": {
    "file": "v8_webp/mewtwo_psychic.webp",
@@ -334,18 +338,16 @@
  "finalboss": {
   "idle": {
    "file": "v8_webp/finalboss_idle.webp",
-   "frames": 1,
-   "cols": 1,
-   "rows": 1,
-   "fw": 243,
-   "fh": 305,
+   "frames": 42,
+   "cols": 7,
+   "rows": 6,
+   "fw": 246,
+   "fh": 307,
    "ox": 94,
-   "oy": 59,
+   "oy": 58,
    "cell": 384,
-   "fps": 10,
-   "dur": [
-    1000
-   ]
+   "fps": 18,
+   "breath": 14
   },
   "rage": {
    "file": "v8_webp/finalboss_rage.webp",

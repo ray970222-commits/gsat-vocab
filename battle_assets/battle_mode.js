@@ -136,6 +136,16 @@
     ctx.restore();
   }
 
+  // 待機呼吸：t 一次呼吸幾秒；up 吸氣（第 2 格）、dn 吐氣（第 3 格）做到幾成；deep 每幾次來一次深呼吸
+  const BREATH = {
+    charizard: { t: 2.6, up: 1, dn: 1 },
+    megax: { t: 2.6, up: 1, dn: 1 },
+    finalboss: { t: 2.6, up: 1, dn: 1 },
+    pikachu: { t: 2.2, up: 1, dn: 0.3, deep: 4 }, // 平常 1→2→4，第 4 次才瞇眼
+    mewtwo: { t: 2.6, up: 0.2, dn: 0.8, deep: 4, dt: 3.4 }, // 平常手不舉起來，第 4 次才握拳深呼吸
+  };
+  const breathAt = {}; // 每個角色呼吸到哪裡（換題重畫畫面時接著呼吸）
+
   class SpritePlayer {
     constructor(canvasEl, charId) {
       this.cv = canvasEl;
@@ -172,6 +182,7 @@
     play(moveId, { loop = false, holdLast = false, onDone = null, onFrame = null } = {}) {
       this.onFrame = onFrame; // 播到某一格時通知，手機掉格也不會漏
       this.fired = -1;
+      if (this.moveId !== moveId && moveId === 'idle' && this.shownId) delete breathAt[this.charId]; // 出完招從第 1 格開始呼吸
       this.moveId = moveId;
       this.frame = 0;
       this.loop = loop;
@@ -215,10 +226,20 @@
       this.shown = idx; this.shownId = this.moveId;
       if (this.onFrame) { const f = this.onFrame; while (this.fired < idx && this.onFrame === f) f(++this.fired); }
       if (this.moveId === 'idle' || this.moveId === this.rest) {
-        // 待機固定用同一格，只做很輕的吸氣、吐氣（一次約 4 秒），腳底不動
-        const b = Math.sin(this.clock * (Math.PI * 2 / 4) + (this.charId === 'mewtwo' ? 1.9 : 0)), foot = m.oy + m.fh - 3;
-        ctx.save(); ctx.translate(192, foot); ctx.scale(1 - b * 0.004, 1 + b * 0.011); ctx.translate(-192, -foot);
-        draw(0); ctx.restore();
+        // 呼吸：吸氣 1→2，吐氣 2→3，再從第 4 格回到第 1 格。頭和手到兩端會自然變慢，腳底不動
+        const c = this.charId, B = m.breath && BREATH[c], w = breathAt[c] ||= { p: 0, n: 0 };
+        const deep = !B || !B.deep || w.n % B.deep === B.deep - 1;
+        w.p += dt / (B ? (deep && B.dt) || B.t : 4);
+        if (w.p >= 1) { w.p %= 1; w.n++; }
+        const y = Math.sin(w.p * Math.PI * 2), N = m.breath;
+        let k = 0;
+        if (B) {
+          const j = Math.round(Math.abs(y) * (deep ? 1 : y > 0 ? B.up : B.dn) * N);
+          k = y >= 0 || !j ? j : w.p < 0.75 || j === N ? N + j : 3 * N - j;
+        }
+        const foot = m.oy + m.fh - 3, q = B ? 0.4 : 1;
+        ctx.save(); ctx.translate(192, foot); ctx.scale(1 - y * 0.004 * q, 1 + y * 0.011 * q); ctx.translate(-192, -foot);
+        draw(k); ctx.restore();
       } else draw(idx);
       // 換動作的瞬間，把上一個姿勢融接過來，不會硬切
       if (this.mix > 0) {
