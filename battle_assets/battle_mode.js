@@ -60,9 +60,9 @@
     name: '皮卡丘・噴火龍 Y', short: '皮卡丘 Y', sub: 'MEGA Y', icon: '🔥',
     moves: {
       light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, dash: [190, 560, 660, 900], len: 1245, dmg: 18, pop: 'light', hint: '💨 強化衝撞' },
-      med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 950], hit: 11, boom: 'boom', dmg: 26, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
-      crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_torrent', cast: [9, 1000], hit: 12, dmg: 34, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
-      fin:   { name: '極焰電神雷鳴', sheet: 'strong', vfx: 'flame_dive', cast: [9, 1200], hit: 12, dmg: 56, pop: 'fire fin' },
+      med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 720], hit: 11, boom: 'boom', dmg: 26, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
+      crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_torrent', cast: [8, 1000], hit: 12, dmg: 34, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
+      fin:   { name: '極焰電神雷鳴', sheet: 'strong', vfx: 'flame_dive', cast: [7, 1000], hit: 12, dmg: 56, pop: 'fire fin' },
     },
   };
   // 誰能進化、進化成誰
@@ -194,7 +194,7 @@
       const [glow, hot, char] = { fire: ['255,96,10', '255,214,110', '46,10,4'], blue: ['20,110,255', '170,232,255', '4,12,52'], bolt: ['255,206,40', '255,255,230', '40,34,70'], shadow: ['176,60,255', '240,190,255', '20,6,44'] }[h.kind];
       const flick = h.kind === 'bolt' ? (Math.sin(h.t * 62) > 0 ? 1 : 0.35) : 0.72 + 0.28 * Math.sin(h.t * 31) * Math.sin(h.t * 17 + 1);
       ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.translate(this.px, this.py);
-      ctx.fillStyle = `rgba(${char},${(0.6 * on).toFixed(3)})`; ctx.fillRect(0, 0, S, S);
+      ctx.fillStyle = `rgba(${char},${(0.42 * on).toFixed(3)})`; ctx.fillRect(0, 0, S, S);
       // 火光從下往上、一塊一塊晃動
       const g = ctx.createLinearGradient(0, S, 0, S * 0.2);
       g.addColorStop(0, `rgba(${hot},${(0.42 * on * flick).toFixed(3)})`); g.addColorStop(0.35, `rgba(${glow},${(0.2 * on * flick).toFixed(3)})`); g.addColorStop(1, `rgba(${glow},${(0.03 * on).toFixed(3)})`);
@@ -214,7 +214,7 @@
       this.loop = loop;
       this.holdLast = holdLast;
       this.onDone = onDone;
-      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : 0.03) : 0.16; // 披風皮卡丘的收招已經補過中間格
+      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : 0.16; // 披風皮卡丘的收招已經補過中間格
       loadSheet(this.charId, moveId);
     }
     step(dt) {
@@ -679,6 +679,7 @@
         this._banner(`${isFinisher ? '⚡ ' : ''}${f.short || f.name}使出「${mv.name}」！${tier === 'crit' && !isFinisher ? '會心一擊！' : ''}`, isFinisher ? (st.fighter === 'megax' ? 'fin-blue' : 'fin') : '');
         if (isFinisher) arena.classList.add('finisher-p');
         if (mv.dash) this._dash(lf, rf, mv.dash, mv.len, 0.5);
+        if (mv.sheet === 'strong') this._makeRoom(lf, arena, 1260);
         if (mv.lunge) { lf.classList.remove('lunge'); void lf.offsetWidth; lf.classList.add('lunge'); this._later(() => lf.classList.remove('lunge'), 680); }
         this.stageBg?.setCameraFocus(isFinisher ? -0.75 : -0.5, 0.08);
         if (!mv.cast) this.vfx?.triggerSkill(mv.vfx, lf, rf, isFinisher ? 1750 : 1450);
@@ -709,7 +710,7 @@
             if (i === mv.hit) { if (tier !== 'light' || isFinisher) this.mSprite?.burn('fire', 0, 0.8); land(); if (mv.boom) this.mSprite?.overlay(st.fighter, mv.boom); }
           } : null,
         });
-        this._later(land, mv.cast ? 1500 : isFinisher ? 520 : 420); // 圖沒載到也能正常結算
+        this._later(land, mv.cast ? 1500 : isFinisher ? (mv.vfx === 'flame_dive' ? 660 : 520) : 420); // 圖沒載到也能正常結算
         this._later(() => { arena.classList.remove('finisher-p'); this.stageBg?.setCameraFocus(0, 0); }, isFinisher ? 1500 : 1100);
         return { moveName: mv.name, ended: this.isBattleEnded() };
       } else {
@@ -788,6 +789,15 @@
         { translate: `${x}px 0px`, offset: near / len }, { translate: `${x}px 0px`, offset: back / len, easing: 'cubic-bezier(.4,0,.3,1)' },
         { translate: '0px 0px', offset: Math.min(1, home / len) }, { translate: '0px 0px', offset: 1 },
       ], { duration: len });
+    }
+    // 噴火龍虛影很高：場景地面偏高時，出招期間往下站一點，頭才不會超出畫面
+    _makeRoom(el, arena, len) {
+      const cv = el.querySelector('canvas'); if (!cv || !el.animate) return;
+      const need = arena.getBoundingClientRect().top + 14 - cv.getBoundingClientRect().top;
+      if (need <= 0) return;
+      const y = Math.min(need, el.offsetHeight * 0.2), z = Math.max(0.84, 1 - Math.max(0, need - y) / (el.offsetHeight * 1.27)), on = { translate: `0px ${y}px`, scale: String(z) }, off = { translate: '0px 0px', scale: '1' };
+      this.dash?.cancel();
+      this.dash = el.animate([{ ...off, offset: 0, easing: 'ease-out' }, { ...on, offset: 0.12 }, { ...on, offset: 0.84, easing: 'ease-in-out' }, { ...off, offset: 1 }], { duration: len });
     }
     // 巨影裂爪 18 格的事件（i 從 0 算起，所以第 13 格是 12）
     _ripEvents(arena, lf, rf, dmg) {
