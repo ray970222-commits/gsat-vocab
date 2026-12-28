@@ -161,6 +161,12 @@ svg.sp{width:22px;height:22px;fill:currentColor;flex:none}
 .blank{display:inline-block;min-width:4.5em;border-bottom:2px solid var(--link);text-align:center;color:var(--link)}
 .bar{height:6px;background:var(--line);margin-top:14px}.bar i{display:block;height:100%;background:var(--link)}
 </style>
+<style>
+#arena{max-width:860px;margin:0 auto}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px}.pick button{border:1px solid var(--line);padding:8px;font-size:14px;line-height:1.5}.pick button[aria-checked=true]{border-color:var(--ink);outline:2px solid var(--ink);outline-offset:-3px}.pick canvas{display:block;width:100%;aspect-ratio:96/84;margin-bottom:6px}.pick b{display:block;font-size:16px}
+.fight .qt{margin-top:10px}.fight .ops,.fight .typ,.fight .ans{margin-top:12px}.fight.pad{padding-top:6px}
+</style>
+<div id="arena"></div>
 <div class="in pad" id="quiz"></div></main>
 
 <main id="v-saved" hidden><div class="in pad" id="saved"></div></main>
@@ -323,7 +329,13 @@ $('pq').oninput=()=>{pp=0;phrases()};
 /* ---- 測驗 ---- */
 const mix=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const KIND=[['mean','看句子選意思'],['spell','聽發音拼字'],['fill','例句填空'],['form','詞性變化']];
-let qs={scope:'today',kind:'mean'},Q=null;
+let qs={scope:'today',kind:'mean',play:load('gv-play','quiz'),hero:load('gv-hero','ink')},Q=null;
+/* 對戰模式：動畫都在 battle.js，選了「對戰」才會載入。題目、錯題本跟一般測驗共用。 */
+let AR=null,wbp=null;const LIM={mean:10,spell:30,fill:30,form:30};
+const loadB=()=>wbp??=new Promise((ok,no)=>{if(window.WordBattle)return ok();const s=document.createElement('script');s.src='battle.js';s.onload=ok;s.onerror=()=>{wbp=null;s.remove();no()};document.head.append(s)});
+const endB=()=>{AR?.destroy();AR=null};
+const quit=()=>{endB();Q=null;quiz()};
+function arena(){if(!AR)AR=WordBattle.create($('arena'),{hero:Q.b.hero,state:Q.b,onState:s=>{if(Q?.b)Object.assign(Q.b,s)},onTimeout:()=>{if(Q?.b&&Q.a===null){Q.to=1;answer('')}}});return AR}
 const pool=()=>setOf(qs.scope);
 async function make(){const k=qs.kind,l=[];let p=pool();
   if(p.length>=8){const us=mix([...new Set(p.map(w=>w.u))]).slice(0,5);p=mix(p.filter(w=>us.includes(w.u))).slice(0,k=='form'?60:18)}
@@ -331,32 +343,39 @@ async function make(){const k=qs.kind,l=[];let p=pool();
   for(const w of p){if(k=='mean')w.s.forEach((s,i)=>l.push({w:w.w,i}));else if(k=='spell')l.push({w:w.w});else if(k=='fill')w.s.forEach((s,i)=>l.push({w:w.w,i}));else w.f.forEach((f,i)=>{if(f.w!=w.w)l.push({w:w.w,i})})}
   const seen={},pick=mix(l).filter(q=>(seen[q.w]=(seen[q.w]||0)+1)<=(p.length<8?9:1)).slice(0,10);
   if(k=='mean')pick.forEach(q=>{const w=by[q.w],c=w.s[q.i].z,o=[c,...mix(w.s.filter(s=>s.z!=c).map(s=>s.z)).slice(0,2)];for(const x of mix(W)){if(o.length>3)break;const z=x.s[0].z;if(x!=w&&!o.includes(z))o.push(z)}q.o=mix(o)});
-  Q=pick.length?{k,l:pick,n:0,ok:0,miss:[],a:null}:null}
+  return pick.length?{k,l:pick,n:0,ok:0,miss:[],a:null}:null}
 function ansOf(q){const w=by[q.w];return Q.k=='spell'?w.w:Q.k=='fill'?w.s[q.i].e.match(/\[(.+?)\]/)[1]:Q.k=='form'?w.f[q.i].e.match(/\[(.+?)\]/)[1]:w.s[q.i].z}
-function answer(v){if(Q.a!==null)return;const q=Q.l[Q.n],r=ansOf(q),ok=v.trim().toLowerCase()==r.toLowerCase();Q.a=v;Q.r=ok;
-  if(ok){Q.ok++;if(S.bad[q.w]&&qs.scope=='bad'){delete S.bad[q.w];saveS()}}else{Q.miss.push(q.w);S.bad[q.w]=(S.bad[q.w]||0)+1;saveS()}quiz()}
-async function begin(){Q=null;if(pool().length)try{$('quiz').innerHTML=WAIT;await make()}catch{$('quiz').innerHTML=FAIL;return}if($('v-quiz').hidden)return;quiz();first()}
+function answer(v){if(Q.a!==null)return;const q=Q.l[Q.n],r=ansOf(q),ok=v.trim().toLowerCase()==r.toLowerCase();Q.a=v;Q.r=ok;const hit=Q.b&&arena().resolve(ok);if(hit)Q.wait=1;
+  if(ok){Q.ok++;if(S.bad[q.w]&&qs.scope=='bad'){delete S.bad[q.w];saveS()}}else{Q.miss.push(q.w);S.bad[q.w]=(S.bad[q.w]||0)+1;saveS()}quiz();const me=Q;hit?.then(async o=>{if(Q!=me)return;Q.wait=0;if(o.over)Q.end=o.win?'win':'lose';if($('nx')){$('nx').disabled=false;$('nx').textContent=o.over?'看結果':'下一題'}})}
+const nextB=()=>{Q.n++;Q.a=null;Q.to=0;if(Q.end){endB();return quiz()}if(Q.n<Q.l.length){quiz();return first()}const me=Q;$('quiz').innerHTML=WAIT;make().then(m=>{if(Q!=me)return;if(m)Q.l.push(...m.l);else Q.end='lose';quiz();first()}).catch(()=>{if(Q==me)$('quiz').innerHTML=FAIL})};
+async function begin(){Q=null;endB();$('quiz').classList.remove('fight');if(pool().length)try{$('quiz').innerHTML=WAIT;const f=qs.play=='battle';const[m]=await Promise.all([make(),f&&loadB()]);Q=m;if(Q&&f)Q.b={hero:qs.hero}}catch{$('quiz').innerHTML=FAIL;return}if($('v-quiz').hidden)return;quiz();first()}
 function quiz(){const el=$('quiz');
+  if(Q?.b&&!window.WordBattle){el.innerHTML=WAIT;loadB().then(quiz).catch(()=>el.innerHTML=FAIL);return}
+  const fight=!!Q?.b&&!Q.end;el.classList.toggle('fight',fight);if(!Q)endB();
   if(Q&&Q.n<Q.l.length&&Q.l.some(q=>!by[q.w]?.a)){if(Q.l.some(q=>!by[q.w])){Q=null;return quiz()}el.innerHTML=WAIT;need(Q.l.map(q=>by[q.w])).then(quiz).catch(()=>el.innerHTML=FAIL);return}
   if(!Q){const n=o=>Object.keys(S[o]).filter(w=>by[w]).length;if((qs.scope=='fav'||qs.scope=='bad')&&!n(qs.scope))qs.scope='today';
-    el.innerHTML=`<h1>測驗</h1><div class="qset"><fieldset><legend>題型</legend><div class="row" role="radiogroup">${KIND.map(k=>`<button class="btn" role="radio" aria-checked="${qs.kind==k[0]}" data-k="${k[0]}">${k[1]}</button>`).join('')}</div></fieldset>
+    el.innerHTML=`<h1>測驗</h1><div class="qset"><fieldset><legend>玩法</legend><div class="row" role="radiogroup">${[['quiz','一般測驗'],['battle','對戰']].map(k=>`<button class="btn" role="radio" aria-checked="${qs.play==k[0]}" data-p="${k[0]}">${k[1]}</button>`).join('')}</div></fieldset>
+    ${qs.play=='battle'?`<fieldset><legend>角色</legend><div class="pick" role="radiogroup" id="heroes">載入中…</div><p class="sub" style="margin-top:8px">答得越快，招式越強。選擇題限時 10 秒，其他題型 30 秒；答錯或時間到會被反擊，連錯 2 題是重擊。</p></fieldset>`:''}<fieldset><legend>題型</legend><div class="row" role="radiogroup">${KIND.map(k=>`<button class="btn" role="radio" aria-checked="${qs.kind==k[0]}" data-k="${k[0]}">${k[1]}</button>`).join('')}</div></fieldset>
     <label><b style="display:block;margin-bottom:8px">範圍</b><select id="scope"><option value="today">今天的 20 字</option>${S.days.filter(x=>x.d!=dstr()).reverse().slice(0,30).map(x=>`<option value="day-${x.d}">${dzh(x.d)}的 20 字</option>`).join('')}${U.map(u=>`<option value="${u.id}">${uname(u.id)}</option>`).join('')}<option value="all">全部單字</option><option value="fav" ${n('fav')?'':'disabled'}>收藏（${n('fav')} 字）</option><option value="bad" ${n('bad')?'':'disabled'}>錯題（${n('bad')} 字）</option></select></label>
-    <div><button class="btn main" id="go">開始，10 題</button></div><p class="sub">「看句子選意思」會把同一個字的其他意思放進選項，專門練一字多義。答錯的字會自動進錯題本。</p></div>`;
-    $('scope').value=qs.scope;if(!$('scope').value)$('scope').value=qs.scope='today';$('scope').onchange=e=>qs.scope=e.target.value;el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{qs.kind=b.dataset.k;quiz()});$('go').onclick=begin;return}
-  if(Q.n>=Q.l.length){const m=[...new Set(Q.miss)];el.innerHTML=`<h1>答對 ${Q.ok}／${Q.l.length} 題</h1>${m.length?`<p style="margin-top:10px">這幾個字再看一次，已經放進錯題本。</p><ul class="wl" style="margin-top:14px">${m.map(w=>li(by[w])).join('')}</ul>`:'<p style="margin-top:10px">全部答對。</p>'}<div class="row" style="margin-top:22px"><button class="btn main" id="again">再來 10 題</button><button class="btn" id="chg">換題型或範圍</button></div>`;
-    $('again').onclick=begin;$('chg').onclick=()=>{Q=null;quiz()};return}
+    <div><button class="btn main" id="go">${qs.play=='battle'?'開始對戰':'開始，10 題'}</button></div><p class="sub">「看句子選意思」會把同一個字的其他意思放進選項，專門練一字多義。答錯的字會自動進錯題本。</p></div>`;
+    $('scope').value=qs.scope;if(!$('scope').value)$('scope').value=qs.scope='today';$('scope').onchange=e=>qs.scope=e.target.value;el.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{qs.kind=b.dataset.k;quiz()});$('go').onclick=begin;
+    el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{qs.play=b.dataset.p;keep('gv-play',qs.play);quiz()});
+    if($('heroes'))loadB().then(()=>{const g=$('heroes');if(!g)return;g.innerHTML=WordBattle.heroes.map(x=>`<button role="radio" aria-checked="${qs.hero==x.id}" data-hero="${x.id}"><canvas aria-hidden="true"></canvas><b>${x.name}</b>${x.desc}</button>`).join('');g.querySelectorAll('button').forEach(b=>{WordBattle.portrait(b.firstChild,b.dataset.hero);b.onclick=()=>{qs.hero=b.dataset.hero;keep('gv-hero',qs.hero);g.querySelectorAll('button').forEach(y=>y.setAttribute('aria-checked',y==b))}})}).catch(()=>{if($('heroes'))$('heroes').textContent='對戰畫面載入失敗，請檢查網路後再試。'});return}
+  if(Q.b?Q.end&&Q.a===null:Q.n>=Q.l.length){const m=[...new Set(Q.miss)];el.innerHTML=`<h1>${Q.b?Q.end=='win'?'打贏忘忘了':'被忘忘打倒了':`答對 ${Q.ok}／${Q.l.length} 題`}</h1>${Q.b?`<p style="margin-top:10px">答了 ${Q.n} 題，答對 ${Q.ok} 題，剩下 ${Q.b.hp} 點血量。</p>`:''}${m.length?`<p style="margin-top:10px">這幾個字再看一次，已經放進錯題本。</p><ul class="wl" style="margin-top:14px">${m.map(w=>li(by[w])).join('')}</ul>`:'<p style="margin-top:10px">全部答對。</p>'}<div class="row" style="margin-top:22px"><button class="btn main" id="again">${Q.b?'再打一場':'再來 10 題'}</button><button class="btn" id="chg">換題型或範圍</button></div>`;
+    $('again').onclick=begin;$('chg').onclick=quit;return}
+  if(fight)arena();
   const q=Q.l[Q.n],w=by[q.w],I=ix(w),r=ansOf(q),d=Q.a!==null,k=Q.k,src=k=='form'?w.f[q.i]:k=='spell'?w.s[0]:w.s[q.i];
   const bl=E(src.e).replace(/\[(.+?)\]/,(m,x)=>d?`<mark>${x}</mark>`:`<span class="blank">${k=='fill'?x[0]+' '+'_ '.repeat(x.length-1):'　'}</span>`);
-  let h=`<div class="row" style="justify-content:space-between"><button id="quit" style="min-height:44px;color:var(--link)">結束測驗</button><span>${Q.n+1}／${Q.l.length}</span></div><div class="bar"><i style="width:${Q.n/Q.l.length*100}%"></i></div>`;
+  let h=`<div class="row" style="justify-content:space-between"><button id="quit" style="min-height:44px;color:var(--link)">結束測驗</button><span>${fight?`第 ${Q.n+1} 題`:`${Q.n+1}／${Q.l.length}`}</span></div>${fight?'':`<div class="bar"><i style="width:${Q.n/Q.l.length*100}%"></i></div>`}`;
   if(k=='mean')h+=`<p class="qt" lang="en">${E(src.e).replace(/\[(.+?)\]/,'<mark class="ask">$1</mark>')}</p><p class="qz sub">畫底線的字在這句是什麼意思？</p><div class="ops">${q.o.map((o,i)=>`<button data-i="${i}" ${d?'disabled':''} class="${d?o==r?'good':o==Q.a?'bad':'':''}">${E(o)}</button>`).join('')}</div>`;
   else{h+=k=='spell'?`<p class="qt"><button class="btn" data-h="${w.w}">${SP}&nbsp;再聽一次</button></p><p class="qz">${E(w.s.map(s=>s.z).slice(0,2).join('；'))}</p>`:k=='fill'?`<p class="qt" lang="en">${bl}</p><p class="qz">${E(src.t)}</p>`:`<p class="qt" lang="en">${bl}</p><p class="qz">${E(src.t)}</p><p class="qz">把 <b lang="en">${w.w}</b> 變成正確的詞性和字形</p>`;
     if(!d)h+=`<form class="typ" id="tf"><input type="text" id="ta" lang="en" aria-label="輸入答案" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn main">送出</button><button type="button" class="btn" id="idk">不知道</button></form>`}
-  if(d){const near=!Q.r&&k=='fill'&&Q.a.trim().toLowerCase()==w.w;h+=`<div class="ans"><h2>${Q.r?'答對了':near?'字對了，但這裡要寫成 ':k=='mean'?'答錯了':'答案是 '}${!Q.r&&k!='mean'?`<span lang="en">${E(r)}</span>`:''}</h2>${!Q.r&&k!='mean'&&Q.a?`<p>你寫的是 <span lang="en">${E(Q.a)}</span></p>`:''}${ex(w,k=='form'?I.fe(q.i):I.s(k=='spell'?0:q.i),src.e,src.t)}${src.n?`<p class="nt">${E(src.n)}</p>`:''}<div class="row" style="margin-top:14px"><button class="btn main" id="nx">${Q.n+1<Q.l.length?'下一題':'看結果'}</button><a href="#w-${w.w}">看 ${w.w} 的完整說明</a></div></div>`}
-  el.innerHTML=h;$('quit').onclick=()=>{Q=null;quiz()};
+  if(d){const near=!Q.r&&k=='fill'&&Q.a.trim().toLowerCase()==w.w;const nx=`<button class="btn main" id="nx" ${Q.wait?'disabled':''}>${fight?Q.wait?'對戰中…':Q.end?'看結果':'下一題':Q.n+1<Q.l.length?'下一題':'看結果'}</button>`;h+=`<div class="ans">${fight?`<div class="row" style="margin-bottom:10px">${nx}</div>`:''}<h2>${Q.to?'時間到'+(k=='mean'?'':'，答案是 '):Q.r?'答對了':near?'字對了，但這裡要寫成 ':k=='mean'?'答錯了':'答案是 '}${!Q.r&&k!='mean'?`<span lang="en">${E(r)}</span>`:''}</h2>${!Q.r&&k!='mean'&&Q.a?`<p>你寫的是 <span lang="en">${E(Q.a)}</span></p>`:''}${ex(w,k=='form'?I.fe(q.i):I.s(k=='spell'?0:q.i),src.e,src.t)}${src.n?`<p class="nt">${E(src.n)}</p>`:''}<div class="row" style="margin-top:14px">${fight?'':nx}<a href="#w-${w.w}">看 ${w.w} 的完整說明</a></div></div>`}
+  el.innerHTML=h;$('quit').onclick=quit;
   el.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>answer(q.o[b.dataset.i]));
   if($('tf')){$('tf').onsubmit=e=>{e.preventDefault();if($('ta').value.trim())answer($('ta').value)};$('idk').onclick=()=>answer('')}
-  if($('nx')){$('nx').onclick=()=>{Q.n++;Q.a=null;quiz();first()};$('nx').focus({preventScroll:true});$('nx').scrollIntoView({block:'nearest'})}}
-function first(){if(!Q||Q.n>=Q.l.length||Q.a!==null)return;const q=Q.l[Q.n];if(Q.k=='spell')sayW(by[q.w]);$('ta')?.focus({preventScroll:true});scrollTo(0,0)}
+  if($('nx')){$('nx').onclick=fight?nextB:()=>{Q.n++;Q.a=null;quiz();first()};$('nx').focus({preventScroll:true});if(fight)scrollTo(0,0);else $('nx').scrollIntoView({block:'nearest'})}}
+function first(){if(!Q||Q.n>=Q.l.length||Q.a!==null)return;const q=Q.l[Q.n];if(Q.k=='spell')sayW(by[q.w]);$('ta')?.focus({preventScroll:true});scrollTo(0,0);if(Q.b)arena().ask(LIM[Q.k])}
 /* ---- 收藏 ---- */
 let sv='fav';
 function saved(){clr('saved');trail=null;const T=[['fav','收藏','在單字旁邊按「收藏」，就會出現在這裡。'],['bad','錯題','測驗答錯的字會自動放進來。用錯題範圍再考一次，答對就會移除。']],c=o=>W.filter(w=>S[o][w.w]),l=c(sv);
@@ -366,6 +385,7 @@ function saved(){clr('saved');trail=null;const T=[['fav','收藏','在單字旁�
 /* ---- 路由 ---- */
 function route(){auto=0;tok++;au.pause();done?.();const h=location.hash.slice(1)||'home',m=h.match(/^(unit|w|cards|day)-(.+)$/),v=m?{unit:'unit',w:'word',cards:'cards',day:'daily'}[m[1]]:['home','daily','phrases','quiz','saved'].includes(h)?h:'home';
   for(const x of['home','unit','daily','word','cards','phrases','quiz','saved'])$('v-'+x).hidden=x!=v;
+  AR?.pause(v!='quiz');
   if(v!='word')open1='';
   document.querySelectorAll('#nav a').forEach(a=>{a.classList.toggle('on',a.hash=='#'+(v=='daily'||trail&&v=='word'&&trail.l.some(w=>w.w==m[2])||h=='cards-today'||h.startsWith('cards-day')?'daily':m?'home':v));a.hidden=mode=='lite'&&'full'in a.dataset});
   document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode==mode));
