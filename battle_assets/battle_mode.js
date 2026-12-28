@@ -35,7 +35,7 @@
     megax: {
       name: '超級噴火龍 X', sub: 'MEGA X', icon: '💎',
       moves: {
-        light: { name: '蒼炎龍爪', sheet: 'blue_claw', vfx: 'emerald_slash', dmg: 18, lunge: true, pop: 'blue', hint: '💎 蒼炎龍爪' },
+        light: { name: '蒼炎龍爪', sheet: 'blue_claw', vfx: 'azure_slash', dmg: 18, lunge: true, pop: 'blue', hint: '💎 蒼炎龍爪' },
         med:   { name: '龍之波動', sheet: 'dragon_pulse', vfx: 'blue_plasma_fire', dmg: 26, lunge: false, pop: 'blue', hint: '🔵 龍之波動！' },
         crit:  { name: '蒼藍閃焰衝鋒', sheet: 'flare_blitz', vfx: 'blue_plasma_fire', dmg: 34, lunge: true, pop: 'blue', hint: '💎 蒼藍閃焰衝鋒！' },
         fin:   { name: '終結技・蒼藍爆炸烈焰', sheet: 'finisher', vfx: 'blue_plasma_fire', dmg: 56, lunge: false, pop: 'blue fin' },
