@@ -39,6 +39,9 @@
     shadow_slash: ['#ecd0ff', '#2a1c4a'],
     soft_impact: ['#ffffff', '#8a7f8a'],
     heavy_hit: ['#e6c8ff', '#1c1036'],
+    solar_flare: ['#ffe2b0', '#6b3a3c'],
+    solar_orb: ['#ffe2b0', '#6b3a3c'],
+    heat_tackle: ['#ffffff', '#8a7f7a'],
     transform_burst: ['#b9d6ff', '#1c1a44'],
     psychic_telekinesis: ['#ecd0ff', '#3c2a66'],
     volt_rush: ['#fff0b8', '#4a5088'],
@@ -1105,6 +1108,41 @@ void main() {
       this._star(x, y, tr * 1.1, S * 0.24, { colors: ['#ff8fb8', '#ffd1e2', '#ffffff', '#ffffff'], points: 12, front: true });
       this._burstBits(x, y, 16, tk, ['#ff8fb8', '#ffd84d', '#ffffff'], { speed: [140, 460], life: [0.25, 0.55] });
       for (let i = 0; i < 6; i++) this._puff(tx + spread(tr * 1.8), aim.floor, tk, '#e9d7dc', { vx: sign() * rand(60, 220) * tk, vy: rand(-50, -12) * tk, size: rand(14, 24) * tk, grow: rand(20, 40) * tk, life: S * rand(0.35, 0.6), front: true });
+    },
+    // 噴火龍 Y：進化光芒爆開。圖裡已經有光球和火焰，這裡只加光環和火花，不蓋住角色
+    solar_flare({ caster, S }) {
+      const { cx, cy, radius, k, floor } = caster;
+      this.whiteout = 0.3; this._shake(13, k);
+      this._flare(cx, cy, radius * 6, radius * 6, '#ff9a1f', 0.9, 0, S * 0.7);
+      this._flare(cx, floor, radius * 6, radius * 1.6, '#ff7a14', 1, 0, S * 0.7);
+      [[5.2, 0, 20], [3.8, 0.06, 14], [2.6, 0.12, 10]].forEach(([size, delay, width]) => this._ring({ x: cx, y: floor - radius * 0.12, from: radius * 0.4, to: radius * size, delay: S * delay, life: S * 0.5, k, width, ratio: 0.3, layers: makeLayers(FIRE, 5, 1.3, 0.3) }));
+      this._burstBits(cx, cy, 46, k, FIRE, { speed: [260, 860], life: [0.35, 0.85], size: [3, 9] });
+    },
+    // 日輪電球：從手上直直推向對手，打到才爆開
+    solar_orb({ caster, aim, targetEl, S }) {
+      const { cx, cy, radius, k } = caster, dir = aim.cx >= cx ? 1 : -1, r = radius * 0.62;
+      const start = { x: cx + dir * radius * 1.05, y: cy + radius * 0.12 }, orb = { ...start };
+      const path = (t) => ({ x: lerp(start.x, aim.cx, t), y: lerp(start.y, aim.cy, t) }), travel = (p) => clamp01(p / HIT) ** 1.25;
+      this._addFlame({ mode: 2, detail: true, colors: FIRE, from: orb, radius: r, life: S * (HIT + 0.02), update: (f, q) => { const p = q * (HIT + 0.02); Object.assign(orb, path(travel(p))); f.front = true; f.power = 0.6 * ramp(p, 0, 0.05); } });
+      this.ribbons.push({ age: 0, life: S * (HIT + 0.06), layers: makeLayers(FIRE, 5, 1.2, 0.3), front: true, build: (q) => { const p = q * (HIT + 0.06), head = travel(p), tail = travel(p - 0.1); if (head - tail < 0.01) return []; return [Array.from({ length: 12 }, (_, i) => ({ ...path(lerp(tail, head, i / 11)), w: r * 0.75 * (i / 11) ** 1.4 }))]; } });
+      this._emit(0, S * HIT, 0.014, () => { this._burstBits(orb.x, orb.y, 2, k, ['#ffd02b', '#ff8a14', '#fffbe0'], { speed: [40, 240], life: [0.2, 0.45], size: [2, 6] }); if (Math.random() < 0.35) this._crackle({ cx: orb.x, cy: orb.y, radius: r, k }, 1); });
+      this._after(S * HIT, () => {
+        const { cx: tx, cy: ty, radius: tr, k: tk } = aim;
+        this._shake(11, k); this._hit(targetEl);
+        this._star(tx, ty, tr * 1.9, S * 0.22, { colors: ['#ff6e14', '#ffd02b', '#fff6cf', '#ffffff'], points: 20, front: true });
+        this._ring({ x: tx, y: aim.floor, from: tr * 0.4, to: tr * 2.6, life: S * 0.34, k: tk, layers: makeLayers(FIRE, 5, 1.3, 0.3) });
+        this._flare(tx, ty, tr * 5, tr * 5, '#ff8a1f', 0.85, 0, S * 0.5);
+        this._burstBits(tx, ty, 36, tk, FIRE, { speed: [200, 680] });
+        for (let i = 0; i < 7; i++) this._puff(tx + spread(tr * 1.4), ty + spread(tr), tk, '#5a4640', { vx: spread(160) * tk, vy: rand(-120, -30) * tk, size: rand(16, 28) * tk, grow: rand(24, 46) * tk, life: S * rand(0.35, 0.6), front: true });
+      });
+      this._emit(S * HIT, S * 0.8, 0.06, () => this._crackle(aim, 1, 1.05));
+    },
+    heat_tackle({ caster, aim, targetEl, S }) { // 強化衝撞：只有撞擊的火花和煙塵
+      const { cx: tx, cy: ty, radius: tr, k: tk } = aim, x = tx - Math.sign(tx - caster.cx || 1) * tr * 0.35, y = ty + tr * 0.2;
+      this._shake(8, caster.k); this._hit(targetEl);
+      this._star(x, y, tr * 0.95, S * 0.24, { colors: ['#ff8a1f', '#ffd76a', '#ffffff', '#ffffff'], points: 12, front: true });
+      this._burstBits(x, y, 16, tk, ['#ff8a1f', '#ffd84d', '#ffffff'], { speed: [140, 460], life: [0.25, 0.55] });
+      for (let i = 0; i < 5; i++) this._puff(tx + spread(tr * 1.6), aim.floor, tk, '#e2d6c6', { vx: sign() * rand(60, 220) * tk, vy: rand(-50, -12) * tk, size: rand(12, 22) * tk, grow: rand(18, 36) * tk, life: S * rand(0.35, 0.6), front: true });
     },
     azure_slash({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);

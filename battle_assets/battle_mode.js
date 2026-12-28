@@ -55,6 +55,22 @@
     },
   };
 
+  // 皮卡丘進化：噴火龍 Y 披風型態。hit＝第幾格打中（從 0 算）；cast＝[第幾格放特效, 特效毫秒]
+  FIGHTERS.pikay = {
+    name: '皮卡丘・噴火龍 Y', short: '皮卡丘 Y', sub: 'MEGA Y', icon: '🔥',
+    moves: {
+      light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, dash: [190, 560, 790, 1130], len: 1245, dmg: 18, pop: 'light', hint: '💨 強化衝撞' },
+      med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 950], hit: 11, dmg: 26, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
+      crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_torrent', cast: [9, 1000], hit: 12, dmg: 34, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
+      fin:   { name: '極焰電神雷鳴', sheet: 'strong', vfx: 'flame_dive', cast: [9, 1200], hit: 12, dmg: 56, pop: 'fire fin' },
+    },
+  };
+  // 誰能進化、進化成誰
+  const MEGA = {
+    charizard: { to: 'megax', sheet: 'mega_evolve', tag: 'MEGA X', at: 740, line: '💎 鑰石共鳴！噴火龍 超級進化 → 超級噴火龍 X！！', bar: 'fin-blue', pop: 'blue' },
+    pikachu: { to: 'pikay', pre: 'stand', sheet: 'evolve', from: 'pikay', tag: 'MEGA Y', flash: 4, at: 1500, line: '🔥 進化石共鳴！皮卡丘 進化 → 噴火龍 Y 披風型態！！', bar: 'fin', pop: 'fire' },
+  };
+
   const ARENA_LABELS = [
     ['volcano', '🌋 火山'],
     ['stadium', '⚡ 競技場'],
@@ -88,7 +104,7 @@
     const entry = { img, meta, ready: false };
     // 先解壓縮完才算準備好，出招那一刻才不會頓一下
     img.onload = () => { (img.decode ? img.decode() : Promise.resolve()).catch(() => {}).then(() => { entry.ready = true; }); };
-    img.onerror = () => { delete SHEET_CACHE[key]; };
+    img.onerror = () => { setTimeout(() => { delete SHEET_CACHE[key]; }, 5000); }; // 斷線時隔 5 秒再試
     SHEET_CACHE[key] = entry;
     return entry;
   }
@@ -96,8 +112,8 @@
   function preloadFighter(charId) {
     if (!MANIFEST) return;
     // 分批載入：先抓開打就會用到的，終結技、倒地、進化等前一批好了再抓
-    const chars = charId === 'charizard' ? ['charizard', 'mewtwo', 'megax', 'finalboss'] : [charId, 'mewtwo', 'finalboss'];
-    const late = (c, m) => c === 'megax' || c === 'finalboss' || m === 'finisher' || m === 'ko' || m === 'mega_evolve';
+    const chars = [charId, 'mewtwo', MEGA[charId].to, 'finalboss'];
+    const late = (c, m) => c === MEGA[charId].to || c === 'finalboss' || m === 'finisher' || m === 'ko' || m === 'mega_evolve';
     const all = chars.flatMap((c) => Object.keys(MANIFEST[c] || {}).map((m) => [c, m]));
     const wait = all.filter(([c, m]) => !late(c, m)).sort((a, b) => (b[1] === 'idle') - (a[1] === 'idle')).map(([c, m]) => {
       const e = loadSheet(c, m);
@@ -115,23 +131,23 @@
     canal: ['255,250,226', 0.65, 1, '14,40,66'],
   };
   const offA = document.createElement('canvas'), offB = document.createElement('canvas');
-  offA.width = offA.height = offB.width = offB.height = 384;
+  offA.width = offB.width = 532; offA.height = offB.height = 496;
   // 依角色輪廓打光：迎光面加亮邊、背光面和下半身加暗，看起來比較有厚度
   function shade(cv, ctx, arenaId) {
     const [rim, power, dir, dark] = LIGHT[arenaId] || LIGHT.stadium;
-    const a = offA.getContext('2d'), b = offB.getContext('2d'), S = 384;
+    const a = offA.getContext('2d'), b = offB.getContext('2d'), W = cv.width, S = cv.height;
     a.globalCompositeOperation = 'copy'; a.drawImage(cv, 0, 0);
     const edge = (dx, dy, color, alpha, op) => {
       b.globalCompositeOperation = 'copy'; b.globalAlpha = 1; b.drawImage(offA, 0, 0);
       b.globalCompositeOperation = 'destination-out'; b.drawImage(offA, dx, dy);
-      b.globalCompositeOperation = 'source-in'; b.fillStyle = `rgb(${color})`; b.fillRect(0, 0, S, S);
+      b.globalCompositeOperation = 'source-in'; b.fillStyle = `rgb(${color})`; b.fillRect(0, 0, W, S);
       ctx.globalCompositeOperation = op; ctx.globalAlpha = alpha; ctx.drawImage(offB, 0, 0);
     };
     ctx.save();
     for (const d of [10, 18]) edge(dir * d, -d * 0.45, dark, 0.1, 'source-atop');
-    const g = ctx.createLinearGradient(0, S * 0.45, 0, S * 0.95);
+    const g = ctx.createLinearGradient(0, S - 211, 0, S - 19);
     g.addColorStop(0, `rgba(${dark},0)`); g.addColorStop(1, `rgba(${dark},0.24)`);
-    ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+    ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, 0, W, S);
     edge(-dir * 2, 1.6, rim, power * 0.8, 'source-atop');
     ctx.restore();
   }
@@ -142,6 +158,7 @@
     megax: { t: 2.6, up: 1, dn: 1 },
     finalboss: { t: 2.6, up: 1, dn: 1 },
     pikachu: { t: 2.2, up: 1, dn: 0.3, deep: 4 }, // 平常 1→2→4，第 4 次才瞇眼
+    pikay: { t: 2, up: 1, dn: 1 },
     mewtwo: { t: 2.6, up: 0.2, dn: 0.8, deep: 4, dt: 3.4 }, // 平常手不舉起來，第 4 次才握拳深呼吸
   };
   const breathAt = {}; // 每個角色呼吸到哪裡（換題重畫畫面時接著呼吸）
@@ -155,7 +172,8 @@
       this.loop = true;
       this.holdLast = false;
       this.onDone = null;
-      [this.prev, this.last, this.tmp] = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = c.height = 384; return c; });
+      this.px = canvasEl.width > 384 ? 36 : 0; this.py = canvasEl.width > 384 ? 100 : 0; // 大畫布左邊、上面多留的空間
+      [this.prev, this.last, this.tmp] = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = canvasEl.width; c.height = canvasEl.height; return c; });
       this.mix = 0; this.mixT = 0.16;
       this.rest = 'idle'; // 沒出招時的姿勢
     }
@@ -167,7 +185,7 @@
       const p = h.t / h.last, on = Math.min(1, p * 8) * Math.min(1, (1 - p) * 3), S = 384;
       const [glow, hot, char] = { fire: ['255,96,10', '255,214,110', '46,10,4'], blue: ['20,110,255', '170,232,255', '4,12,52'], bolt: ['255,206,40', '255,255,230', '40,34,70'], shadow: ['176,60,255', '240,190,255', '20,6,44'] }[h.kind];
       const flick = h.kind === 'bolt' ? (Math.sin(h.t * 62) > 0 ? 1 : 0.35) : 0.72 + 0.28 * Math.sin(h.t * 31) * Math.sin(h.t * 17 + 1);
-      ctx.save(); ctx.globalCompositeOperation = 'source-atop';
+      ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.translate(this.px, this.py);
       ctx.fillStyle = `rgba(${char},${(0.6 * on).toFixed(3)})`; ctx.fillRect(0, 0, S, S);
       // 火光從下往上、一塊一塊晃動
       const g = ctx.createLinearGradient(0, S, 0, S * 0.2);
@@ -220,25 +238,26 @@
         }
       }
       this.clock = (this.clock || 0) + dt;
-      const draw = (k) => ctx.drawImage(entry.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
+      const draw = (k) => ctx.drawImage(entry.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox + this.px, m.oy + this.py, m.fw, m.fh);
       // 分格動作（最終 BOSS）：換到下一格時短短融接，不會一張一張跳
-      if (m.dur && idx !== this.shown && this.frame > 0.001 && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = Math.min(0.085, Math.max(0.035, m.dur[idx] * 0.00062)); }
+      if (m.dur && idx !== this.shown && this.frame > 0.001 && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = m.keys ? 0.02 : Math.min(0.085, Math.max(0.035, m.dur[idx] * 0.00062)); }
       this.shown = idx; this.shownId = this.moveId;
-      if (this.onFrame) { const f = this.onFrame; while (this.fired < idx && this.onFrame === f) f(++this.fired); }
+      if (this.onFrame) { const f = this.onFrame; while (this.fired < idx && this.onFrame === f) { const i = ++this.fired, n = m.keys ? m.keys.indexOf(i) : i; if (n >= 0) f(n); } } // 補過中間格的圖：只在原本的關鍵格通知
       if (this.moveId === 'idle' || this.moveId === this.rest) {
         // 呼吸：吸氣 1→2，吐氣 2→3，再從第 4 格回到第 1 格。頭和手到兩端會自然變慢，腳底不動
         const c = this.charId, B = m.breath && BREATH[c], w = breathAt[c] ||= { p: 0, n: 0 };
         const deep = !B || !B.deep || w.n % B.deep === B.deep - 1;
         w.p += dt / (B ? (deep && B.dt) || B.t : 4);
         if (w.p >= 1) { w.p %= 1; w.n++; }
-        const y = Math.sin(w.p * Math.PI * 2), N = m.breath;
+        // swell：1→2→3→4 只有吸氣、吐氣兩段
+        const y = m.swell ? (1 - Math.cos(w.p * Math.PI * 2)) / 2 : Math.sin(w.p * Math.PI * 2), N = m.breath;
         let k = 0;
         if (B) {
           const j = Math.round(Math.abs(y) * (deep ? 1 : y > 0 ? B.up : B.dn) * N);
-          k = y >= 0 || !j ? j : w.p < 0.75 || j === N ? N + j : 3 * N - j;
+          k = m.swell ? (w.p < 0.5 || !j || j === N ? j : 2 * N - j) : y >= 0 || !j ? j : w.p < 0.75 || j === N ? N + j : 3 * N - j;
         }
-        const foot = m.oy + m.fh - 3, q = B ? 0.4 : 1;
-        ctx.save(); ctx.translate(192, foot); ctx.scale(1 - y * 0.004 * q, 1 + y * 0.011 * q); ctx.translate(-192, -foot);
+        const foot = m.oy + m.fh - 3 + this.py, mid = 192 + this.px, q = B ? 0.4 : 1;
+        ctx.save(); ctx.translate(mid, foot); ctx.scale(1 - y * 0.004 * q, 1 + y * 0.011 * q); ctx.translate(-mid, -foot);
         draw(k); ctx.restore();
       } else draw(idx);
       // 換動作的瞬間，把上一個姿勢融接過來，不會硬切
@@ -286,6 +305,7 @@
       tone('sawtooth', isBlue ? 520 : 420, isBlue ? 160 : 120, 0.34, 0.11, 0.05);
       tone('sine', 160, 42, 0.38, 0.16, 0.15);
     },
+    charge() { tone('sine', 180, 620, 0.9, 0.09); tone('triangle', 260, 880, 0.9, 0.05, 0.1); },
     mega() { [330, 440, 554, 659, 880].forEach((f, i) => tone('triangle', f, f * 1.04, 0.24, 0.1, i * 0.1)); },
   };
 
@@ -322,8 +342,8 @@
         <div class="bm-fighter-grid" role="radiogroup" aria-label="選擇出戰角色">
           <button type="button" class="bm-f-card" role="radio" aria-checked="${this.prefs.fighter === 'pikachu'}" data-bm-f="pikachu">
             <div class="bm-icon">⚡</div>
-            <div><div class="bm-f-title">皮卡丘 <span class="bm-f-tag">電系</span></div>
-            <div class="bm-f-desc">電光一閃・電球・十萬伏特・雷雲連落終結技</div></div>
+            <div><div class="bm-f-title">皮卡丘 <span class="bm-f-tag">3 連擊進化 Y</span></div>
+            <div class="bm-f-desc">電光一閃・電球・十萬伏特｜3 連擊變身噴火龍 Y 披風！</div></div>
           </button>
           <button type="button" class="bm-f-card" role="radio" aria-checked="${this.prefs.fighter === 'charizard'}" data-bm-f="charizard">
             <div class="bm-icon">🔥</div>
@@ -345,7 +365,7 @@
     }
 
     startSession(kind) {
-      this.destroy();
+      this.destroy(); this.asking = null;
       if (!this.prefs.enabled) { this.state = null; return; }
       // 每一場隨機換場地，不會連續兩場一樣
       const others = ARENA_LABELS.map(([id]) => id).filter((id) => id !== this.scene);
@@ -372,17 +392,18 @@
       const limit = this.timeLimitFor(kind);
 
       let shell = hostEl.querySelector('#bmWrap');
+      if (shell && !this.pSprite) { shell.remove(); shell = null; } // 切到別的分頁再回來：重新搭一次
       if (!shell) {
         hostEl.insertAdjacentHTML('afterbegin', `
         <div class="bm-wrap" id="bmWrap">
           <div class="bm-arena" id="bmArena">
             <div class="bm-hud">
-              <div id="bmPCard"><span><b id="bmPName">${f.name}</b> <i id="bmPHpN">${this.state.pHp}</i></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmPHpG" style="width:${pPct}%"></div><div class="bm-hp-fill" id="bmPHpF" style="width:${pPct}%"></div></div><span class="bm-mega-dots" id="bmMegaGauge" ${this.prefs.fighter === 'charizard' ? '' : 'hidden'}></span></div>
+              <div id="bmPCard"><span><b id="bmPName">${f.name}</b> <i id="bmPHpN">${this.state.pHp}</i></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmPHpG" style="width:${pPct}%"></div><div class="bm-hp-fill" id="bmPHpF" style="width:${pPct}%"></div></div><span class="bm-mega-dots" id="bmMegaGauge"></span></div>
               <div><span><i id="bmMHpN">${this.state.mHp}</i> <b id="bmMName">${this.bossName}</b></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmMHpG" style="width:${mPct}%"></div><div class="bm-hp-fill" id="bmMHpF" style="width:${mPct}%"></div></div></div>
             </div>
             <div class="bm-dark" id="bmDark"></div>
             <div id="bmComboSlot"></div>
-            <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas" width="384" height="384"></canvas></div>
+            <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas"${this.prefs.fighter === 'pikachu' ? ' class="big" width="532" height="496"' : ' width="384" height="384"'}></canvas></div>
             <div class="bm-fighter right" id="bmRightF"><div class="bm-shadow"></div><canvas id="bmMCanvas" width="384" height="384"></canvas></div>
           </div>
           <div class="bm-line">
@@ -395,6 +416,7 @@
         this.pSprite = new SpritePlayer(document.getElementById('bmPCanvas'), this.state.fighter);
         this.mSprite = new SpritePlayer(document.getElementById('bmMCanvas'), this.state.stage === 2 ? 'finalboss' : 'mewtwo');
         if (this.state.rage) this.mSprite.rest = 'rage';
+        if (this.state.pHp <= 0 && this.state.fighter === 'pikay') this.pSprite.setChar('pikachu');
         this.pSprite.play(this.state.pHp <= 0 ? 'ko' : 'idle', { loop: this.state.pHp > 0, holdLast: this.state.pHp <= 0 });
         this.mSprite.play(this.state.mHp <= 0 ? 'ko' : 'idle', { loop: this.state.mHp > 0, holdLast: this.state.mHp <= 0 });
 
@@ -403,6 +425,7 @@
         this.initStageBgIfReady();
 
         this._startLoop();
+        if (this.asking) this.startQuestionTimer(...this.asking);
       }
       this.applyArena();
       this._updateUI();
@@ -460,6 +483,7 @@
     }
 
     startQuestionTimer(kind, onTimeout) {
+      this.asking = [kind, onTimeout]; // 這一題還沒答，切走再回來要接著倒數
       this.stopTimer();
       if (!this.prefs.enabled || !this.state) return;
       if (this.between) {
@@ -500,6 +524,17 @@
     _later(fn, ms) { const id = setTimeout(fn, ms); this.timers.push(id); return id; }
     _clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; }
 
+    // 玩家按得很快時，先把上一題收乾淨：沒打中的不再打、進化直接完成、字樣和放大效果拿掉
+    _flush() {
+      this._clearTimers();
+      this.pending = null;
+      if (this.pSprite) { this.pSprite.onFrame = null; this.pSprite.hold = 0; }
+      const arena = document.getElementById('bmArena');
+      arena?.querySelectorAll('.bm-ko').forEach((e) => e.remove());
+      arena?.classList.remove('finisher-p', 'finisher-m', 'mega-cin');
+      this.evolving?.();
+    }
+
     _pop(xPct, yPct, numText, label, cls) {
       const arena = document.getElementById('bmArena'); if (!arena) return;
       const el = document.createElement('div');
@@ -524,7 +559,7 @@
       s.className = 'bm-ko' + (cls ? ' ' + cls : '');
       s.textContent = text;
       arena.appendChild(s);
-      this._later(() => s.remove(), 1400);
+      setTimeout(() => s.remove(), 1400);
     }
 
     _updateUI() {
@@ -543,50 +578,63 @@
       if (pName) pName.textContent = f.name;
       const mName = document.getElementById('bmMName'); if (mName) mName.textContent = this.bossName;
       const cs = document.getElementById('bmComboSlot');
-      if (cs) cs.innerHTML = st.combo >= 2 ? `<div class="bm-combo${st.fighter === 'megax' ? ' megax' : ''}">${st.combo} 連擊 COMBO${st.fighter === 'megax' ? '・MEGA X' : ''}！</div>` : '';
+      if (cs) cs.innerHTML = st.combo >= 2 ? `<div class="bm-combo${st.fighter === 'megax' ? ' megax' : ''}">${st.combo} 連擊 COMBO${st.megaDone && !st.megaPending ? '・' + MEGA[this.prefs.fighter].tag : ''}！</div>` : '';
       const mgEl = document.getElementById('bmMegaGauge');
-      if (mgEl && this.prefs.fighter === 'charizard') {
-mgEl.hidden = st.fighter === 'megax';
+      if (mgEl) {
+        mgEl.hidden = !MEGA[st.fighter];
         mgEl.setAttribute('aria-label', `連對 ${Math.min(MEGA_COMBO, st.combo)} 題，連對 ${MEGA_COMBO} 題進化`);
         mgEl.innerHTML = [0, 1, 2].map((i) => `<i class="${i < Math.min(MEGA_COMBO, st.combo) ? 'on' : ''}"></i>`).join('');
       }
     }
 
+    // 玩家倒下。披風型態沒有倒地圖，所以解除進化、變回皮卡丘再倒下
+    _faint() {
+      if (this.state?.fighter === 'pikay') this.pSprite?.setChar('pikachu');
+      this.pSprite?.play('ko', { holdLast: true });
+    }
     _triggerMega() {
       const st = this.state;
-      if (!st || st.fighter !== 'charizard' || st.megaDone) return;
+      const G = MEGA[st?.fighter];
+      if (!G || st.megaDone) return;
       st.megaDone = true; st.megaPending = true;
       const arena = document.getElementById('bmArena'), lf = document.getElementById('bmLeftF');
-      SFX.mega();
-      this._banner('💎 鑰石共鳴！噴火龍 超級進化 → 超級噴火龍 X！！', 'fin-blue');
+      if (G.flash) SFX.charge(); else SFX.mega();
+      this._banner(G.line, G.bar);
       arena?.classList.add('mega-cin');
       this.stageBg?.setCameraFocus(-0.65, 0.08);
-      this.vfx?.triggerSkill('transform_burst', lf, null, 1700);
-      this.pSprite?.setChar('charizard');
-      this.pSprite?.play('mega_evolve', {
-        loop: false,
-        onDone: () => {
-          st.megaPending = false;
-          st.fighter = 'megax';
-          st.pHp = Math.min(P_MAX, st.pHp + 20);
-          this.pSprite?.setChar('megax');
-          this.pSprite?.play('idle', { loop: true });
-          arena?.classList.remove('mega-cin');
-          this.stageBg?.setCameraFocus(0, 0);
-          this._updateUI();
-        },
-      });
-      this._later(() => {
+      if (!G.flash) this.vfx?.triggerSkill('transform_burst', lf, null, 1700);
+      this.pSprite?.setChar(G.from || st.fighter);
+      const done = () => {
+        if (!st.megaPending) return;
+        this.evolving = null; st.megaPending = false;
+        st.fighter = G.to;
+        st.pHp = Math.min(P_MAX, st.pHp + 20);
+        this.pSprite?.setChar(G.to);
+        this.pSprite?.play('idle', { loop: true });
+        arena?.classList.remove('mega-cin');
+        this.stageBg?.setCameraFocus(0, 0);
+        this._updateUI();
+      };
+      this.evolving = done;
+      this._later(done, G.pre ? 5000 : 6500); // 圖載不到也能完成進化
+      let shone = false;
+      const shine = () => {
+        if (shone) return; shone = true;
+        if (G.flash) { SFX.mega(); this.vfx?.triggerSkill('solar_flare', lf, null, 900); }
         this.stageBg?.burst();
-        this._koStamp('MEGA X!', 'mega');
-        this._pop(26, 12, '+20 HP', '超級進化！', 'blue');
-      }, 740);
+        this._koStamp(G.tag + '!', G.flash ? 'mega sun' : 'mega');
+        this._pop(26, 12, '+20 HP', '超級進化！', G.pop);
+      };
+      // 皮卡丘：進化光芒爆發的那一格才放音效和閃光
+      const evolve = () => this.pSprite?.play(G.sheet, { loop: false, onDone: done, onFrame: G.flash ? (i) => { if (i === G.flash) shine(); } : null });
+      if (G.pre) this.pSprite?.play(G.pre, { loop: false, onDone: evolve }); else evolve();
+      this._later(shine, G.at);
     }
 
     onAnswer(ok, isTimeout = false) {
-      this.stopTimer();
+      this.stopTimer(); this.asking = null;
       if (!this.prefs.enabled || !this.state) return null;
-      this._clearTimers();
+      this._flush();
       this.dash?.cancel(); this.dash = null; document.getElementById('bmDark')?.classList.remove('on');
       if (this.between) this._enterFinal();
       const st = this.state;
@@ -609,21 +657,22 @@ mgEl.hidden = st.fighter === 'megax';
         if (toRage) st.rage = true;
         st.mHp = Math.max(0, st.mHp - dmg);
         st.lastMove = mv.name;
-        const willMega = (st.fighter === 'charizard' && !st.megaDone && st.combo >= MEGA_COMBO && !isFinisher);
+        const willMega = (MEGA[st.fighter] && !st.megaDone && st.combo >= MEGA_COMBO && !isFinisher);
 
-        this._banner(`${isFinisher ? '⚡ ' : ''}${f.name}使出「${mv.name}」！${tier === 'crit' && !isFinisher ? '會心一擊！' : ''}`, isFinisher ? (st.fighter === 'megax' ? 'fin-blue' : 'fin') : '');
+        this._banner(`${isFinisher ? '⚡ ' : ''}${f.short || f.name}使出「${mv.name}」！${tier === 'crit' && !isFinisher ? '會心一擊！' : ''}`, isFinisher ? (st.fighter === 'megax' ? 'fin-blue' : 'fin') : '');
         if (isFinisher) arena.classList.add('finisher-p');
+        if (mv.dash) this._dash(lf, rf, mv.dash, mv.len, 0.5);
         if (mv.lunge) { lf.classList.remove('lunge'); void lf.offsetWidth; lf.classList.add('lunge'); this._later(() => lf.classList.remove('lunge'), 680); }
         this.stageBg?.setCameraFocus(isFinisher ? -0.75 : -0.5, 0.08);
-        this.vfx?.triggerSkill(mv.vfx, lf, rf, isFinisher ? 1750 : 1450);
-        const T = (isFinisher ? 1750 : 1450) / 1000, kind = st.fighter === 'megax' ? 'blue' : st.fighter === 'charizard' ? 'fire' : 'bolt';
-        if (!['emerald_slash', 'speed_dash'].includes(mv.vfx)) this.mSprite?.burn(kind, T * 0.3, T * 0.62);
-        SFX.hit(st.fighter === 'megax', false);
-        this.pSprite?.play(mv.sheet, { loop: false, onDone: willMega ? () => this._later(() => this._triggerMega(), 160) : null });
-
-        this._later(() => {
+        if (!mv.cast) this.vfx?.triggerSkill(mv.vfx, lf, rf, isFinisher ? 1750 : 1450);
+        const T = (isFinisher ? 1750 : 1450) / 1000, kind = st.fighter === 'megax' ? 'blue' : st.fighter === 'charizard' || st.fighter === 'pikay' ? 'fire' : 'bolt';
+        if (!mv.cast && !['emerald_slash', 'speed_dash'].includes(mv.vfx)) this.mSprite?.burn(kind, T * 0.3, T * 0.62);
+        if (!mv.cast) SFX.hit(st.fighter === 'megax', false);
+        const hitId = this.pending = {}; // 換題或換 BOSS 後，上一招就不算了
+        const land = () => {
+          if (this.pending !== hitId) return; this.pending = null;
           if (isFinisher || tier === 'crit') this.stageBg?.burst();
-          this._pop(72, 10, `-${dmg}`, veil ? '偽裝被打破了！' : isFinisher ? '終結一擊！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
+          this._pop(80, 13, `-${dmg}`, veil ? '偽裝被打破了！' : isFinisher ? '終結一擊！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
           if (isFinisher) {
             this.mSprite?.play('ko', { holdLast: true });
             this._koStamp(st.stage === 2 ? 'VICTORY!' : 'K.O.!!');
@@ -634,7 +683,16 @@ mgEl.hidden = st.fighter === 'megax';
             this.mSprite?.play(st.stage === 2 && tier === 'crit' ? 'hurt_big' : 'hurt', { loop: false, onDone: toRage ? () => this._awaken() : null });
           }
           this._updateUI();
-        }, isFinisher ? 520 : 420);
+        };
+        this.pSprite?.play(mv.sheet, {
+          loop: false, onDone: willMega ? () => this._later(() => this._triggerMega(), 160) : null,
+          // 特效和扣血跟著圖走，火球飛到、撞上去的那一格才算打中
+          onFrame: mv.cast ? (i) => {
+            if (i === mv.cast[0]) { this.vfx?.triggerSkill(mv.vfx, lf, rf, mv.cast[1]); SFX.hit(false, false); }
+            if (i === mv.hit) { if (tier !== 'light' || isFinisher) this.mSprite?.burn('fire', 0, 0.8); land(); }
+          } : null,
+        });
+        this._later(land, mv.cast ? 1500 : isFinisher ? 520 : 420); // 圖沒載到也能正常結算
         this._later(() => { arena.classList.remove('finisher-p'); this.stageBg?.setCameraFocus(0, 0); }, isFinisher ? 1500 : 1100);
         return { moveName: mv.name, ended: this.isBattleEnded() };
       } else {
@@ -658,7 +716,7 @@ mgEl.hidden = st.fighter === 'megax';
           this.stageBg?.burst();
           this._pop(28, 10, `-${dmg}`, isFinisher ? '精神擊破！' : (isTimeout ? '時間到！' : '受到反擊！'), 'boss' + (isFinisher ? ' fin' : ''));
           if (isFinisher) {
-            this.pSprite?.play('ko', { holdLast: true });
+            this._faint();
             this._koStamp('K.O.!!', 'lose');
           } else {
             this.pSprite?.play('hurt', { loop: false });
@@ -682,6 +740,7 @@ mgEl.hidden = st.fighter === 'megax';
     _enterFinal() {
       const st = this.state;
       if (!this.between) return false;
+      this._flush();
       Object.assign(st, { stage: 2, mHp: FINAL.hp, mMax: FINAL.hp, veil: true, rage: false, pHp: Math.min(P_MAX, st.pHp + FINAL.heal) });
       const m = this.mSprite;
       if (m) { m.setChar('finalboss'); m.rest = 'idle'; m.heat = null; m.play('enter'); }
@@ -706,7 +765,7 @@ mgEl.hidden = st.fighter === 'megax';
     _dash(el, lf, [go, near, back, home], len, reach = 0.62) {
       this.dash?.cancel();
       if (!el.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-      const a = el.getBoundingClientRect(), b = lf.getBoundingClientRect(), x = -Math.max(0, a.left - b.left - b.width * reach);
+      const a = el.getBoundingClientRect(), b = lf.getBoundingClientRect(), x = a.left > b.left ? -Math.max(0, a.left - b.left - b.width * reach) : Math.max(0, b.left - a.left - b.width * reach);
       this.dash = el.animate([
         { translate: '0px 0px', offset: 0 }, { translate: '0px 0px', offset: go / len, easing: 'cubic-bezier(.5,0,.2,1)' },
         { translate: `${x}px 0px`, offset: near / len }, { translate: `${x}px 0px`, offset: back / len, easing: 'cubic-bezier(.4,0,.3,1)' },
@@ -719,7 +778,7 @@ mgEl.hidden = st.fighter === 'megax';
       let settled = false;
       const settle = () => {
         if (settled) return; settled = true;
-        this.pSprite?.burn('shadow', 0, 0.9); this.pSprite?.play('ko', { holdLast: true });
+        this.pSprite?.burn('shadow', 0, 0.9); this._faint();
         this._pop(28, 10, `-${dmg}`, '終結一擊！', 'boss fin'); this._koStamp('K.O.!!', 'lose'); this._updateUI();
       };
       this._later(() => { settle(); dark?.classList.remove('on'); }, 3600); // 圖沒載到也能正常結算
@@ -752,7 +811,7 @@ mgEl.hidden = st.fighter === 'megax';
         if (!last) { this.pSprite?.play('hurt'); return; }
         this.stageBg?.burst();
         this._pop(28, 10, `-${dmg}`, isFinisher ? '終結一擊！' : isTimeout ? '時間到！' : '受到反擊！', 'boss' + (isFinisher ? ' fin' : ''));
-        if (isFinisher) { this.pSprite?.play('ko', { holdLast: true }); this._koStamp('K.O.!!', 'lose'); } else this.pSprite?.play('hurt');
+        if (isFinisher) { this._faint(); this._koStamp('K.O.!!', 'lose'); } else this.pSprite?.play('hurt');
         this._updateUI();
       }, t));
       this._later(() => { arena.classList.remove('finisher-m'); this.stageBg?.setCameraFocus(0, 0); }, mv.len);
@@ -768,7 +827,7 @@ mgEl.hidden = st.fighter === 'megax';
 
     destroy() {
       this.stopTimer();
-      this._clearTimers();
+      this._flush();
       this.dash?.cancel(); this.dash = null;
       cancelAnimationFrame(this.rafId);
       this.vfx?.destroy(); this.vfx = null;
