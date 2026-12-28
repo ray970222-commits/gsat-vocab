@@ -61,7 +61,7 @@
     moves: {
       light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, dash: [190, 560, 660, 900], len: 1245, dmg: 18, pop: 'light', hint: '💨 強化衝撞' },
       med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 720], hit: 11, boom: 'boom', dmg: 26, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
-      crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_torrent', cast: [8, 1000], hit: 12, dmg: 34, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
+      crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_beam', cast: [8, 1000], hit: 12, dmg: 34, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
       fin:   { name: '極焰電神雷鳴', sheet: 'strong', vfx: 'flame_dive', cast: [7, 1000], hit: 12, dmg: 56, pop: 'fire fin' },
     },
   };
@@ -185,7 +185,8 @@
       const o = this.over, m = o?.e?.meta; if (!m || !o.e.ready) return;
       o.f += dt * 1000 / m.dur[Math.min(m.frames - 1, Math.floor(o.f))];
       const k = Math.floor(o.f); if (k >= m.frames) { this.over = null; return; }
-      ctx.drawImage(o.e.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
+      ctx.globalAlpha = 0.78; // 留一點透明，看得到被打的角色
+      ctx.drawImage(o.e.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh); ctx.globalAlpha = 1;
     }
     scorch(ctx, dt) {
       const h = this.heat; if (!h) return;
@@ -797,7 +798,7 @@
       if (need <= 0) return;
       const y = Math.min(need, el.offsetHeight * 0.2), z = Math.max(0.84, 1 - Math.max(0, need - y) / (el.offsetHeight * 1.27)), on = { translate: `0px ${y}px`, scale: String(z) }, off = { translate: '0px 0px', scale: '1' };
       this.dash?.cancel();
-      this.dash = el.animate([{ ...off, offset: 0, easing: 'ease-out' }, { ...on, offset: 0.12 }, { ...on, offset: 0.84, easing: 'ease-in-out' }, { ...off, offset: 1 }], { duration: len });
+      this.dash = el.animate([{ ...off, offset: 0, easing: 'ease-out' }, { ...on, offset: 0.12 }, { ...on, offset: 0.6, easing: 'ease-in-out' }, { ...off, offset: 0.8 }, { ...off, offset: 1 }], { duration: len });
     }
     // 巨影裂爪 18 格的事件（i 從 0 算起，所以第 13 格是 12）
     _ripEvents(arena, lf, rf, dmg) {

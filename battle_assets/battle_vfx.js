@@ -33,6 +33,7 @@
     electric_orb: ['#fff0b8', '#4a5088'],
     speed_dash: ['#ffffff', '#8a8698'],
     fire_torrent: ['#ffd9a8', '#6b3a3c'],
+    fire_beam: ['#ffd9a8', '#6b3a3c'],
     emerald_slash: ['#d2ffe0', '#2f5a4e'],
     blue_plasma_fire: ['#b4dcff', '#232c5c'],
     azure_slash: ['#b4dcff', '#232c5c'],
@@ -992,9 +993,9 @@ void main() {
         ctx.closePath(); ctx.fill(); ctx.stroke();
       }
     }
-    _castTorrent({ caster, aim, targetEl, S }, colors, { detail, blast, embers }) {
+    _castTorrent({ caster, aim, targetEl, S }, colors, { detail, blast, embers, drop = 0 }) {
       const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);
-      const mouth = { x: cx + Math.cos(heading) * radius * 0.66, y: cy + Math.sin(heading) * radius * 0.66 - radius * 0.12 };
+      const mouth = { x: cx + Math.cos(heading) * radius * 0.66, y: cy + Math.sin(heading) * radius * 0.66 + radius * (drop - 0.12) };
       const main = sampleColors(colors, 0.38), glow = `#${main.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
       this._gather(mouth.x, mouth.y, radius, k, S, embers);
       this._flare(cx, caster.floor, radius * 4, radius * 1.1, glow, 0.8, 0, S * 0.95);
@@ -1079,6 +1080,7 @@ void main() {
       });
       this._emit(S * HIT, S * 0.6, 0.09, () => this._puff(aim.cx + spread(aim.radius * 2.6), aim.floor, k, DUST, { alpha: 0.55, vx: spread(150) * k, vy: rand(-46, -12) * k, size: rand(12, 24) * k, grow: rand(20, 42) * k, life: S * rand(0.16, 0.24), front: Math.random() > 0.5 }));
     },
+    fire_beam(ctx) { this._castTorrent(ctx, FIRE, { detail: false, blast: 1, drop: 0.5, embers: ['#ff6e14', '#ffd02b', '#ffe98a', '#fffbe0'] }); }, // 從手的高度噴出
     fire_torrent(ctx) {
       const { caster, aim, S } = ctx;
       this._castTorrent(ctx, FIRE, { detail: false, blast: 1, embers: ['#ff6e14', '#ffd02b', '#ffe98a', '#fffbe0'] });
@@ -1144,7 +1146,7 @@ void main() {
     // 日輪電球：圓圓的火球帶兩圈電環，後面拖一條慢慢變細、變淡的光尾，打到才爆開
     solar_orb({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, dir = aim.cx >= cx ? 1 : -1, r = radius * 0.62;
-      const start = { x: cx + dir * radius * 1.05, y: cy + radius * 0.12 }, orb = { ...start }, end = { x: aim.cx - dir * aim.radius * 0.35, y: aim.cy };
+      const start = { x: cx + dir * radius * 0.92, y: cy + radius * 0.16 }, orb = { ...start }, end = { x: aim.cx - dir * aim.radius * 0.35, y: aim.cy };
       const move = () => { const t = clamp01((this.clock - born) / (S * HIT)) ** 1.25; orb.x = lerp(start.x, end.x, t); orb.y = lerp(start.y, end.y, t); }, born = this.clock;
       this._flare(start.x, start.y, radius * 2.6, radius * 2.6, '#ffb02e', 0.8, 0, S * 0.28);
       this._addFlame({ mode: 2, front: true, detail: true, colors: FIRE, from: orb, radius: r, life: S * HIT, update: (f, q) => { move(); f.power = 0.72 * ramp(q, 0, 0.12); } });
