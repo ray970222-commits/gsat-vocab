@@ -65,10 +65,31 @@
       fin:   { name: '極焰電神雷鳴', sheet: 'strong', vfx: 'flame_dive', cast: [7, 1000], hit: 12, dmg: 56, pop: 'fire fin' },
     },
   };
+  // 伊布 → 仙子伊布。shot＝[圖, 第幾格射出, 第幾格飛到]；shock＝打中那一格（震動、卡幀）；hit＝扣血那一格；burn:false＝敵人身上不要有燒灼效果
+  FIGHTERS.eevee = {
+    name: '伊布', sub: 'Lv.50', icon: '🦊',
+    moves: {
+      light: { name: '撞擊', sheet: 'tackle', vfx: 'tackle_puff', cast: [6, 650], hit: 6, dash: [130, 345, 430, 760], len: 1130, reach: 0.5, burn: false, dmg: 12, pop: 'light', hint: '💨 撞擊' },
+      med:   { name: '影子球', sheet: 'ball', vfx: 'shadow_pop', cast: [10, 800], hit: 11, shock: 10, stop: 0.05, shot: ['orb', 7, 10], boom: 'ball_boom', burn: 'shadow', dmg: 20, pop: 'boss', hint: '🟣 影子球！' },
+      crit:  { name: '高速星星', sheet: 'swift', vfx: 'star_pop', cast: [10, 800], hit: 10, shock: 10, stop: 0.055, shot: ['stars', 7, 10], boom: 'star_boom', burn: false, dmg: 28, pop: 'crit', hint: '⭐ 高速星星！' },
+      fin:   { name: '流星雨・高速星星', sheet: 'swift', vfx: 'star_pop', cast: [10, 1100], hit: 10, shock: 10, stop: 0.06, shot: ['stars', 7, 10], boom: 'star_boom', burn: false, dmg: 45, pop: 'crit fin' },
+    },
+  };
+  FIGHTERS.sylveon = {
+    name: '仙子伊布', sub: '進化', icon: '🎀',
+    moves: {
+      light: { name: '優雅緞帶輕拂', sheet: 'swipe', vfx: 'ribbon_pop', cast: [5, 700], hit: 6, dash: [120, 330, 505, 850], len: 1265, reach: 0.42, burn: false, dmg: 18, pop: 'fairy', hint: '🎀 優雅緞帶輕拂' },
+      med:   { name: '月亮之力・月華星落', sheet: 'moon', vfx: 'moon_pop', cast: [10, 850], hit: 11, shock: 10, stop: 0.05, shot: ['orb', 7, 10], boom: 'moon_boom', burn: false, dmg: 26, pop: 'fairy', hint: '🌙 月亮之力！' },
+      crit:  { name: '妖精落花風暴・華麗緞帶舞', sheet: 'petal', vfx: 'petal_pop', cast: [10, 900], hit: 11, shock: 10, stop: 0.055, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, dmg: 34, pop: 'fairy', hint: '🌸 妖精落花風暴！' },
+      fin:   { name: '極光花海・妖精落花風暴', sheet: 'petal', vfx: 'petal_pop', cast: [10, 1200], hit: 11, shock: 10, stop: 0.06, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, dmg: 56, pop: 'fairy fin' },
+    },
+  };
+  const BIG = ['pikachu', 'eevee']; // 用大畫布的角色（進化後的圖比較大）
   // 誰能進化、進化成誰
   const MEGA = {
     charizard: { to: 'megax', sheet: 'mega_evolve', tag: 'MEGA X', at: 740, line: '💎 鑰石共鳴！噴火龍 超級進化 → 超級噴火龍 X！！', bar: 'fin-blue', pop: 'blue' },
     pikachu: { to: 'pikay', pre: 'stand', sheet: 'evolve', from: 'pikay', tag: 'MEGA Y', flash: 4, at: 1500, line: '🔥 進化石共鳴！皮卡丘 進化 → 噴火龍 Y 披風型態！！', bar: 'fin', pop: 'fire' },
+    eevee: { to: 'sylveon', sheet: 'evolve', from: 'sylveon', tag: '仙子伊布', stamp: 'mega sun fairy', gain: '進化！', popAt: [22, 12], brief: 1, skill: 'fairy_bloom', flash: 4, at: 1500, line: '🎀 進化石共鳴！伊布 進化 → 仙子伊布！！', bar: 'fin-fairy', pop: 'fairy' },
   };
 
   const ARENA_LABELS = [
@@ -185,8 +206,10 @@
       const o = this.over, m = o?.e?.meta; if (!m || !o.e.ready) return;
       o.f += dt * 1000 / m.dur[Math.min(m.frames - 1, Math.floor(o.f))];
       const k = Math.floor(o.f); if (k >= m.frames) { this.over = null; return; }
-      ctx.globalAlpha = 0.78; // 留一點透明，看得到被打的角色
-      ctx.drawImage(o.e.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh); ctx.globalAlpha = 1;
+      const put = () => ctx.drawImage(o.e.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
+      if (!m.front) { ctx.globalAlpha = 0.78; put(); ctx.globalAlpha = 1; return; } // 留一點透明，看得到被打的角色
+      // front：爆炸畫在角色後面，前面只留淡淡一層，被打的角色一直看得到
+      ctx.save(); ctx.globalCompositeOperation = 'destination-over'; put(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = m.front; put(); ctx.restore();
     }
     scorch(ctx, dt) {
       const h = this.heat; if (!h) return;
@@ -215,7 +238,7 @@
       this.loop = loop;
       this.holdLast = holdLast;
       this.onDone = onDone;
-      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : 0.16; // 披風皮卡丘的收招已經補過中間格
+      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : this.charId === 'eevee' || this.charId === 'sylveon' ? 0.035 : 0.16; // 披風皮卡丘的收招已經補過中間格
       loadSheet(this.charId, moveId);
     }
     step(dt) {
@@ -249,7 +272,7 @@
       this.clock = (this.clock || 0) + dt;
       const draw = (k) => ctx.drawImage(entry.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox + this.px, m.oy + this.py, m.fw, m.fh);
       // 分格動作（最終 BOSS）：換到下一格時短短融接，不會一張一張跳
-      if (m.dur && idx !== this.shown && this.frame > 0.001 && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = m.keys ? 0.02 : Math.min(0.085, Math.max(0.035, m.dur[idx] * 0.00062)); }
+      if (m.dur && idx !== this.shown && this.frame > 0.001 && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = m.keys ? 0.02 : m.mix ? m.mix : Math.min(0.085, Math.max(0.035, m.dur[idx] * 0.00062)); }
       this.shown = idx; this.shownId = this.moveId;
       if (this.onFrame) { const f = this.onFrame; while (this.fired < idx && this.onFrame === f) { const i = ++this.fired, n = m.keys ? m.keys.indexOf(i) : i; if (n >= 0) f(n); } } // 補過中間格的圖：只在原本的關鍵格通知
       if (this.moveId === 'idle' || this.moveId === this.rest) {
@@ -260,7 +283,7 @@
         if (w.p >= 1) { w.p %= 1; w.n++; }
         // swell：1→2→3→4 只有吸氣、吐氣兩段
         const y = m.swell ? (1 - Math.cos(w.p * Math.PI * 2)) / 2 : Math.sin(w.p * Math.PI * 2), N = m.breath;
-        let k = 0;
+        let k = m.cyc ? idx : 0; // cyc：1→2→3→4 照順序播
         if (B) {
           const j = Math.round(Math.abs(y) * (deep ? 1 : y > 0 ? B.up : B.dn) * N);
           k = m.swell ? (w.p < 0.5 || !j || j === N ? j : 2 * N - j) : y >= 0 || !j ? j : w.p < 0.75 || j === N ? N + j : 3 * N - j;
@@ -360,6 +383,11 @@
             <div><div class="bm-f-title">噴火龍 <span class="bm-f-tag">3 連擊超級進化 X</span></div>
             <div class="bm-f-desc">龍爪・噴射火焰・烈焰旋渦｜3 連擊變身蒼藍超級噴火龍 X！</div></div>
           </button>
+          <button type="button" class="bm-f-card" role="radio" aria-checked="${this.prefs.fighter === 'eevee'}" data-bm-f="eevee">
+            <div class="bm-icon">🦊</div>
+            <div><div class="bm-f-title">伊布 <span class="bm-f-tag">3 連擊進化仙子伊布</span></div>
+            <div class="bm-f-desc">撞擊・影子球・高速星星｜3 連擊進化成仙子伊布！</div></div>
+          </button>
         </div>
 ` : ''}
       </fieldset>`;
@@ -413,7 +441,7 @@
             </div>
             <div class="bm-dark" id="bmDark"></div>
             <div id="bmComboSlot"></div>
-            <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas"${this.prefs.fighter === 'pikachu' ? ' class="big" width="532" height="496"' : ' width="384" height="384"'}></canvas></div>
+            <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas"${BIG.includes(this.prefs.fighter) ? ' class="big" width="532" height="496"' : ' width="384" height="384"'}></canvas></div>
             <div class="bm-fighter right" id="bmRightF"><div class="bm-shadow"></div><canvas id="bmMCanvas" width="384" height="384"></canvas></div>
           </div>
           <div class="bm-line">
@@ -538,6 +566,7 @@
     _flush() {
       this._clearTimers();
       this.pending = null;
+      this.flying?.cancel(); this.flying = null;
       if (this.pSprite) { this.pSprite.onFrame = null; this.pSprite.hold = 0; }
       const arena = document.getElementById('bmArena');
       arena?.querySelectorAll('.bm-ko').forEach((e) => e.remove());
@@ -588,7 +617,7 @@
       if (pName) pName.textContent = f.name;
       const mName = document.getElementById('bmMName'); if (mName) mName.textContent = this.bossName;
       const cs = document.getElementById('bmComboSlot');
-      if (cs) cs.innerHTML = st.combo >= 2 ? `<div class="bm-combo${st.fighter === 'megax' ? ' megax' : ''}">${st.combo} 連擊 COMBO${st.megaDone && !st.megaPending ? '・' + MEGA[this.prefs.fighter].tag : ''}！</div>` : '';
+      if (cs) cs.innerHTML = st.combo >= 2 ? `<div class="bm-combo${st.fighter === 'megax' ? ' megax' : ''}">${st.combo} 連擊${MEGA[this.prefs.fighter].brief && st.megaDone && !st.megaPending ? '' : ' COMBO'}${st.megaDone && !st.megaPending ? '・' + MEGA[this.prefs.fighter].tag : ''}！</div>` : '';
       this._gem();
     }
 
@@ -638,10 +667,10 @@
       let shone = false;
       const shine = () => {
         if (shone) return; shone = true;
-        if (G.flash) { SFX.mega(); this.vfx?.triggerSkill('solar_flare', lf, null, 900); }
+        if (G.flash) { SFX.mega(); this.vfx?.triggerSkill(G.skill || 'solar_flare', lf, null, 900); }
         this.stageBg?.burst();
-        this._koStamp(G.tag + '!', G.flash ? 'mega sun' : 'mega');
-        this._pop(26, 12, '+20 HP', '超級進化！', G.pop);
+        this._koStamp(G.stamp ? G.tag + '！' : G.tag + '!', G.stamp || (G.flash ? 'mega sun' : 'mega'));
+        this._pop(...(G.popAt || [26, 12]), '+20 HP', G.gain || '超級進化！', G.pop);
       };
       // 皮卡丘：進化光芒爆發的那一格才放音效和閃光
       const evolve = () => this.pSprite?.play(G.sheet, { loop: false, onDone: done, onFrame: G.flash ? (i) => { if (i === G.flash) shine(); } : null });
@@ -679,7 +708,7 @@
 
         this._banner(`${isFinisher ? '⚡ ' : ''}${f.short || f.name}使出「${mv.name}」！${tier === 'crit' && !isFinisher ? '會心一擊！' : ''}`, isFinisher ? (st.fighter === 'megax' ? 'fin-blue' : 'fin') : '');
         if (isFinisher) arena.classList.add('finisher-p');
-        if (mv.dash) this._dash(lf, rf, mv.dash, mv.len, 0.5);
+        if (mv.dash) this._dash(lf, rf, mv.dash, mv.len, mv.reach || 0.5);
         if (mv.sheet === 'strong') this._makeRoom(lf, arena, 1260);
         if (mv.lunge) { lf.classList.remove('lunge'); void lf.offsetWidth; lf.classList.add('lunge'); this._later(() => lf.classList.remove('lunge'), 680); }
         this.stageBg?.setCameraFocus(isFinisher ? -0.75 : -0.5, 0.08);
@@ -707,8 +736,10 @@
           loop: false, onDone: willMega ? () => this._later(() => this._triggerMega(), 160) : null,
           // 特效和扣血跟著圖走，火球飛到、撞上去的那一格才算打中
           onFrame: mv.cast ? (i) => {
+            if (mv.shot && i === mv.shot[1]) this._shoot(st.fighter, mv, lf, rf);
+            if (i === mv.shock) { for (const s of [this.pSprite, this.mSprite]) if (s) s.hold = mv.stop; this.mSprite?.overlay(st.fighter, mv.boom); }
             if (i === mv.cast[0]) { this.vfx?.triggerSkill(mv.vfx, lf, rf, mv.cast[1]); SFX.hit(false, false); }
-            if (i === mv.hit) { if (tier !== 'light' || isFinisher) this.mSprite?.burn('fire', 0, 0.8); land(); if (mv.boom) this.mSprite?.overlay(st.fighter, mv.boom); }
+            if (i === mv.hit) { if (mv.burn !== false && (tier !== 'light' || isFinisher)) this.mSprite?.burn(mv.burn || 'fire', 0, 0.8); land(); if (mv.boom && mv.shock === undefined) this.mSprite?.overlay(st.fighter, mv.boom); }
           } : null,
         });
         this._later(land, mv.cast ? 1500 : isFinisher ? (mv.vfx === 'flame_dive' ? 660 : 520) : 420); // 圖沒載到也能正常結算
@@ -790,6 +821,22 @@
         { translate: `${x}px 0px`, offset: near / len }, { translate: `${x}px 0px`, offset: back / len, easing: 'cubic-bezier(.4,0,.3,1)' },
         { translate: '0px 0px', offset: Math.min(1, home / len) }, { translate: '0px 0px', offset: 1 },
       ], { duration: len });
+    }
+    // 把畫好的星星、影子球、月亮、花瓣從玩家面前送到敵人身上
+    _shoot(charId, mv, lf, rf) {
+      const [sheet, go, hit] = mv.shot, e = loadSheet(charId, sheet), m = e?.meta, dur = MANIFEST?.[charId]?.[mv.sheet]?.dur, own = lf.querySelector('canvas');
+      this.flying?.cancel(); this.flying = null;
+      if (!m || !e.ready || !dur || !own || !own.animate) return;
+      const T = dur.slice(go, hit).reduce((a, b) => a + b, 0), cv = document.createElement('canvas'), z = lf.offsetWidth / 384, c = cv.getContext('2d');
+      cv.width = m.fw; cv.height = m.fh; cv.className = 'bm-shot';
+      cv.style.cssText = `position:absolute;z-index:3;max-width:none;filter:none;left:${m.ox * z}px;top:${m.oy * z}px;width:${m.fw * z}px;height:${m.fh * z}px`;
+      const draw = (k) => { c.clearRect(0, 0, m.fw, m.fh); c.drawImage(e.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, 0, 0, m.fw, m.fh); };
+      draw(0); lf.appendChild(cv);
+      const a = lf.getBoundingClientRect(), b = rf.getBoundingClientRect(), s = a.width / lf.offsetWidth || 1;
+      const x = (b.left - a.left) / s + (218 - m.at[0]) * z, y = (b.top - a.top) / s + (226 - m.at[1]) * z;
+      const fly = this.flying = cv.animate([{ translate: '0px 0px', scale: '1', opacity: 1 }, { opacity: 1, offset: 0.8 }, { translate: `${x}px ${y}px`, scale: '0.86', opacity: 0.5 }], { duration: T, easing: 'cubic-bezier(.45,.05,.8,.75)' });
+      let t = 0; for (let k = 1; k < m.frames; k++) { t += m.dur[k - 1]; if (t < T) this._later(() => draw(k), t); }
+      fly.onfinish = fly.oncancel = () => cv.remove();
     }
     // 噴火龍虛影很高：場景地面偏高時，出招期間往下站一點，頭才不會超出畫面
     _makeRoom(el, arena, len) {

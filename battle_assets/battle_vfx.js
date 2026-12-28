@@ -43,6 +43,13 @@
     solar_flare: ['#ffe2b0', '#6b3a3c'],
     solar_orb: ['#ffe2b0', '#6b3a3c'],
     heat_tackle: ['#ffffff', '#8a7f7a'],
+    star_pop: ['#fff0b8', '#5a5270'],
+    shadow_pop: ['#dcc0ff', '#3a2c60'],
+    tackle_puff: ['#ffffff', '#8a7f7a'],
+    petal_pop: ['#ffdbe8', '#6a4660'],
+    moon_pop: ['#ffd9ee', '#453a68'],
+    ribbon_pop: ['#ffe6f0', '#7a6476'],
+    fairy_bloom: ['#ffd6e8', '#5e4668'],
     transform_burst: ['#b9d6ff', '#1c1a44'],
     psychic_telekinesis: ['#ecd0ff', '#3c2a66'],
     volt_rush: ['#fff0b8', '#4a5088'],
@@ -617,6 +624,14 @@ void main() {
         this._bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gravity: gravity * k, drag: 2.4, size: rand(size[0], size[1]) * k, color: pick(colors), life: rand(life[0], life[1]), ...rest });
       }
     }
+    _softPop({ aim, targetEl, S }, colors, glow, count, shake, petals = 0) {
+      const { cx, cy, radius: r, k, floor } = aim;
+      this._shake(shake, k); this._hit(targetEl);
+      this._flare(cx, cy, r * 3.6, r * 3.6, glow, 0.45, 0, S * 0.4);
+      this._ring({ x: cx, y: floor, from: r * 0.4, to: r * 1.9, life: S * 0.36, k, width: 6, layers: makeLayers(colors, 4, 1.3, 0.3) });
+      this._burstBits(cx, cy, count, k, colors, { speed: [160, 480], life: [0.25, 0.55], size: [2, 6] });
+      if (petals) this._emit(S * 0.05, S * petals, 0.06, () => this._bit({ x: cx + spread(r * 2.6), y: cy - r * rand(0.2, 1.1), vx: spread(60) * k, vy: rand(30, 90) * k, size: rand(3, 6) * k, color: pick(colors), life: rand(0.4, 0.7), spin: sign() * rand(2, 5) }));
+    }
     _puff(x, y, k, tint, options = {}) {
       this.puffs.push({ x, y, vx: 0, vy: -20 * k, size: 34 * k, grow: 40 * k, alpha: 0.8, life: 0.7, front: true, variant: Math.floor(rand(0, 3)), flip: sign(), tint, age: 0, ...options });
     }
@@ -1171,6 +1186,23 @@ void main() {
       this._star(x, y, tr * 0.6, S * 0.2, { alpha: 0.85, colors: ['#ff8a1f', '#ffd76a', '#ffffff', '#ffffff'], points: 12, front: true });
       this._burstBits(x, y, 12, tk, ['#ff8a1f', '#ffd84d', '#ffffff'], { speed: [140, 460], life: [0.25, 0.55] });
       for (let i = 0; i < 5; i++) this._puff(tx + spread(tr * 1.6), aim.floor, tk, '#e2d6c6', { vx: sign() * rand(60, 220) * tk, vy: rand(-50, -12) * tk, size: rand(12, 22) * tk, grow: rand(18, 36) * tk, alpha: 0.6, life: S * rand(0.35, 0.55), front: i === 0 });
+    },
+    // 伊布、仙子伊布：圖裡已經有爆炸，這裡只加震動、小火花和地上的光環，不蓋住敵人
+    star_pop(ctx) { this._softPop(ctx, ['#ffd02b', '#fff3a6', '#ffffff'], '#ffd92e', 12, 7); },
+    shadow_pop(ctx) { this._softPop(ctx, ['#6423bd', '#9b3dff', '#e0b8ff'], '#8a3df0', 12, 7); },
+    petal_pop(ctx) { this._softPop(ctx, ['#ff8fb8', '#ffc4da', '#ffffff'], '#ff8fc0', 16, 7, 0.75); },
+    moon_pop(ctx) { this._softPop(ctx, ['#ff9ed0', '#ffe0f0', '#ffffff'], '#ff9ed8', 12, 7, 0.4); },
+    ribbon_pop(ctx) { this._softPop(ctx, ['#ff9ec2', '#ffe0ec', '#ffffff'], '#ffa8cc', 8, 3); },
+    tackle_puff(ctx) {
+      const { aim, S } = ctx, tk = aim.k; this._softPop(ctx, ['#ffe27a', '#ffffff'], '#fff0b0', 7, 3);
+      for (let i = 0; i < 3; i++) this._puff(aim.cx + spread(aim.radius * 1.4), aim.floor, tk, '#e2d6c6', { vx: sign() * rand(50, 160) * tk, vy: rand(-40, -10) * tk, size: rand(10, 18) * tk, grow: rand(14, 28) * tk, alpha: 0.5, life: S * rand(0.35, 0.55), front: false });
+    },
+    fairy_bloom({ caster, S }) { // 進化光芒爆開：粉色光環和花瓣往外飄
+      const { cx, cy, radius, k, floor } = caster, colors = ['#ff9ec2', '#ffd1e2', '#a8dcff', '#ffffff'];
+      this.whiteout = 0.16; this._shake(7, k);
+      this._flare(cx, cy, radius * 5, radius * 5, '#ff9ecb', 0.7, 0, S * 0.7);
+      [[3.8, 0, 10], [2.6, 0.08, 7]].forEach(([size, delay, width]) => this._ring({ x: cx, y: floor - radius * 0.12, from: radius * 0.4, to: radius * size, delay: S * delay, life: S * 0.5, k, width, ratio: 0.3, layers: makeLayers(['#ff7fb0', '#ffb8d6', '#ffffff'], 4, 1.3, 0.3) }));
+      this._burstBits(cx, cy, 24, k, colors, { speed: [200, 620], life: [0.4, 0.95], size: [3, 8], spin: 6 });
     },
     azure_slash({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);
