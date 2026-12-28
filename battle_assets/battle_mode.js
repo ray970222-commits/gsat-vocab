@@ -11,6 +11,17 @@
   const ASSET_BASE = 'battle_assets/';
   const P_MAX = 100;
   const M_MAX = 130;
+  // 打倒超夢後出場的最終 BOSS。hit＝幾毫秒後打中；dash＝[開始衝, 到玩家面前, 開始退, 回到原位]
+  const FINAL = {
+    name: '謎擬Q', hp: 160, heal: 30,
+    moves: {
+      claw: { name: '暗影爪', sheet: 'claw', hits: [330], dash: [60, 240, 620, 900], len: 1000 },
+      rough: { name: '嬉鬧', sheet: 'rough', hits: [470, 830, 1180], dash: [210, 420, 1420, 1900], len: 2250, reach: 0.12 },
+      sneak: { name: '影子偷襲', sheet: 'sneak', hits: [1340], dash: [650, 960, 1620, 1850], len: 1900 },
+      swords: { name: '劍舞・暗影爪', sheet: 'swords', then: 'claw', wait: 1120, hits: [1450], dash: [1180, 1360, 1740, 2020], len: 2150 },
+      finisher: { name: '巨影裂爪', sheet: 'finisher', hits: [1470], dash: [1290, 1440, 1780, 2060], len: 2050 },
+    },
+  };
   const MEGA_COMBO = 3;
 
   const FIGHTERS = {
@@ -84,8 +95,8 @@
   function preloadFighter(charId) {
     if (!MANIFEST) return;
     // 分批載入：先抓開打就會用到的，終結技、倒地、進化等前一批好了再抓
-    const chars = charId === 'charizard' ? ['charizard', 'mewtwo', 'megax'] : [charId, 'mewtwo'];
-    const late = (c, m) => c === 'megax' || m === 'finisher' || m === 'ko' || m === 'mega_evolve';
+    const chars = charId === 'charizard' ? ['charizard', 'mewtwo', 'megax', 'finalboss'] : [charId, 'mewtwo', 'finalboss'];
+    const late = (c, m) => c === 'megax' || c === 'finalboss' || m === 'finisher' || m === 'ko' || m === 'mega_evolve';
     const all = chars.flatMap((c) => Object.keys(MANIFEST[c] || {}).map((m) => [c, m]));
     const wait = all.filter(([c, m]) => !late(c, m)).sort((a, b) => (b[1] === 'idle') - (a[1] === 'idle')).map(([c, m]) => {
       const e = loadSheet(c, m);
@@ -134,7 +145,8 @@
       this.holdLast = false;
       this.onDone = null;
       [this.prev, this.last, this.tmp] = [0, 1, 2].map(() => { const c = document.createElement('canvas'); c.width = c.height = 384; return c; });
-      this.mix = 0;
+      this.mix = 0; this.mixT = 0.16;
+      this.rest = 'idle'; // 沒出招時的姿勢
     }
     setChar(charId) { this.charId = charId; }
     burn(kind, wait, last) { this.heat = { kind, t: -wait, last }; }
@@ -142,7 +154,7 @@
       const h = this.heat; if (!h) return;
       h.t += dt; if (h.t < 0) return; if (h.t > h.last) { this.heat = null; return; }
       const p = h.t / h.last, on = Math.min(1, p * 8) * Math.min(1, (1 - p) * 3), S = 384;
-      const [glow, hot, char] = { fire: ['255,96,10', '255,214,110', '46,10,4'], blue: ['20,110,255', '170,232,255', '4,12,52'], bolt: ['255,206,40', '255,255,230', '40,34,70'] }[h.kind];
+      const [glow, hot, char] = { fire: ['255,96,10', '255,214,110', '46,10,4'], blue: ['20,110,255', '170,232,255', '4,12,52'], bolt: ['255,206,40', '255,255,230', '40,34,70'], shadow: ['176,60,255', '240,190,255', '20,6,44'] }[h.kind];
       const flick = h.kind === 'bolt' ? (Math.sin(h.t * 62) > 0 ? 1 : 0.35) : 0.72 + 0.28 * Math.sin(h.t * 31) * Math.sin(h.t * 17 + 1);
       ctx.save(); ctx.globalCompositeOperation = 'source-atop';
       ctx.fillStyle = `rgba(${char},${(0.6 * on).toFixed(3)})`; ctx.fillRect(0, 0, S, S);
@@ -162,7 +174,7 @@
       this.loop = loop;
       this.holdLast = holdLast;
       this.onDone = onDone;
-      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1;
+      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = 0.16;
       loadSheet(this.charId, moveId);
     }
     step(dt) {
@@ -175,7 +187,7 @@
       ctx.clearRect(0, 0, cv.width, cv.height);
       ctx.imageSmoothingQuality = 'high';
       const m = entry.meta;
-      this.frame += dt * m.fps;
+      this.frame += m.dur ? dt * 1000 / m.dur[Math.min(m.dur.length - 1, Math.floor(this.frame))] : dt * m.fps;
       let idx = Math.floor(this.frame);
       if (idx >= m.frames) {
         if (this.loop) {
@@ -187,14 +199,17 @@
         } else {
           const cb = this.onDone;
           this.onDone = null;
-          this.play('idle', { loop: true });
+          this.play(this.rest, { loop: true });
           if (cb) cb();
           return this.step(0);
         }
       }
       this.clock = (this.clock || 0) + dt;
       const draw = (k) => ctx.drawImage(entry.img, (k % m.cols) * m.fw, Math.floor(k / m.cols) * m.fh, m.fw, m.fh, m.ox, m.oy, m.fw, m.fh);
-      if (this.moveId === 'idle') {
+      // 分格動作（最終 BOSS）：換到下一格時短短融接，不會一張一張跳
+      if (m.dur && idx !== this.shown && this.frame > 0.001 && this.moveId === this.shownId) { const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = 0.055; }
+      this.shown = idx; this.shownId = this.moveId;
+      if (this.moveId === 'idle' || this.moveId === this.rest) {
         // 待機固定用同一格，只做很輕的吸氣、吐氣（一次約 4 秒），腳底不動
         const b = Math.sin(this.clock * (Math.PI * 2 / 4) + (this.charId === 'mewtwo' ? 1.9 : 0)), foot = m.oy + m.fh - 3;
         ctx.save(); ctx.translate(192, foot); ctx.scale(1 - b * 0.004, 1 + b * 0.011); ctx.translate(-192, -foot);
@@ -202,7 +217,7 @@
       } else draw(idx);
       // 換動作的瞬間，把上一個姿勢融接過來，不會硬切
       if (this.mix > 0) {
-        const p = this.mix = Math.max(0, this.mix - dt / 0.16), t = this.tmp.getContext('2d');
+        const p = this.mix = Math.max(0, this.mix - dt / this.mixT), t = this.tmp.getContext('2d');
         t.globalCompositeOperation = 'copy'; t.globalAlpha = 1 - p; t.drawImage(cv, 0, 0);
         t.globalCompositeOperation = 'lighter'; t.globalAlpha = p; t.drawImage(this.prev, 0, 0);
         ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(this.tmp, 0, 0);
@@ -303,7 +318,8 @@
       this.height = 0;
       this.state = {
         fighter: this.prefs.fighter,
-        pHp: P_MAX, mHp: M_MAX, combo: 0,
+        pHp: P_MAX, mHp: M_MAX, mMax: M_MAX, combo: 0,
+        stage: 1, veil: false, rage: false, lastBoss: '',
         megaDone: false, megaPending: false,
         kind, lastMove: '',
       };
@@ -317,7 +333,7 @@
       this.state.kind = kind;
       const f = FIGHTERS[this.state.fighter];
       const pPct = Math.max(0, this.state.pHp / P_MAX * 100);
-      const mPct = Math.max(0, this.state.mHp / M_MAX * 100);
+      const mPct = Math.max(0, this.state.mHp / this.state.mMax * 100);
       const limit = this.timeLimitFor(kind);
 
       let shell = hostEl.querySelector('#bmWrap');
@@ -327,7 +343,7 @@
           <div class="bm-arena" id="bmArena">
             <div class="bm-hud">
               <div id="bmPCard"><span><b id="bmPName">${f.name}</b> <i id="bmPHpN">${this.state.pHp}</i></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmPHpG" style="width:${pPct}%"></div><div class="bm-hp-fill" id="bmPHpF" style="width:${pPct}%"></div></div><span class="bm-mega-dots" id="bmMegaGauge" ${this.prefs.fighter === 'charizard' ? '' : 'hidden'}></span></div>
-              <div><span><i id="bmMHpN">${this.state.mHp}</i> <b>超夢</b></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmMHpG" style="width:${mPct}%"></div><div class="bm-hp-fill" id="bmMHpF" style="width:${mPct}%"></div></div></div>
+              <div><span><i id="bmMHpN">${this.state.mHp}</i> <b id="bmMName">${this.bossName}</b></span><div class="bm-hp-track"><div class="bm-hp-ghost" id="bmMHpG" style="width:${mPct}%"></div><div class="bm-hp-fill" id="bmMHpF" style="width:${mPct}%"></div></div></div>
             </div>
             <div id="bmComboSlot"></div>
             <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas" width="384" height="384"></canvas></div>
@@ -341,7 +357,8 @@
 
         const arena = document.getElementById('bmArena');
         this.pSprite = new SpritePlayer(document.getElementById('bmPCanvas'), this.state.fighter);
-        this.mSprite = new SpritePlayer(document.getElementById('bmMCanvas'), 'mewtwo');
+        this.mSprite = new SpritePlayer(document.getElementById('bmMCanvas'), this.state.stage === 2 ? 'finalboss' : 'mewtwo');
+        if (this.state.rage) this.mSprite.rest = 'rage';
         this.pSprite.play(this.state.pHp <= 0 ? 'ko' : 'idle', { loop: this.state.pHp > 0, holdLast: this.state.pHp <= 0 });
         this.mSprite.play(this.state.mHp <= 0 ? 'ko' : 'idle', { loop: this.state.mHp > 0, holdLast: this.state.mHp <= 0 });
 
@@ -409,6 +426,10 @@
     startQuestionTimer(kind, onTimeout) {
       this.stopTimer();
       if (!this.prefs.enabled || !this.state) return;
+      if (this.between) {
+        this._clearTimers(); this._enterFinal(); this.ratio = 1; this._updateTimerUI(this.timeLimitFor(kind), 1);
+        this._later(() => this.startQuestionTimer(kind, onTimeout), 1500); return;
+      }
       this.qLimitSec = this.timeLimitFor(kind);
       this.qStartMs = performance.now();
       this.ratio = 1;
@@ -473,7 +494,7 @@
     _updateUI() {
       if (!this.state) return;
       const st = this.state, f = FIGHTERS[st.fighter];
-      const pPct = Math.max(0, st.pHp / P_MAX * 100), mPct = Math.max(0, st.mHp / M_MAX * 100);
+      const pPct = Math.max(0, st.pHp / P_MAX * 100), mPct = Math.max(0, st.mHp / st.mMax * 100);
       const pf = document.getElementById('bmPHpF'), pg = document.getElementById('bmPHpG'), pn = document.getElementById('bmPHpN');
       const mf = document.getElementById('bmMHpF'), mg = document.getElementById('bmMHpG'), mn = document.getElementById('bmMHpN');
       if (pf) { pf.style.width = pPct + '%'; pf.className = 'bm-hp-fill' + (pPct <= 25 ? ' low' : pPct <= 55 ? ' warn' : ''); }
@@ -484,6 +505,7 @@
       if (mn) mn.textContent = Math.max(0, st.mHp);
       const pName = document.getElementById('bmPName');
       if (pName) pName.textContent = f.name;
+      const mName = document.getElementById('bmMName'); if (mName) mName.textContent = this.bossName;
       const cs = document.getElementById('bmComboSlot');
       if (cs) cs.innerHTML = st.combo >= 2 ? `<div class="bm-combo${st.fighter === 'megax' ? ' megax' : ''}">${st.combo} 連擊 COMBO${st.fighter === 'megax' ? '・MEGA X' : ''}！</div>` : '';
       const mgEl = document.getElementById('bmMegaGauge');
@@ -529,7 +551,10 @@ mgEl.hidden = st.fighter === 'megax';
       this.stopTimer();
       if (!this.prefs.enabled || !this.state) return null;
       this._clearTimers();
+      this.dash?.cancel(); this.dash = null;
+      if (this.between) this._enterFinal();
       const st = this.state;
+      if (st.rage && this.mSprite) this.mSprite.rest = 'rage';
       const arena = document.getElementById('bmArena'), lf = document.getElementById('bmLeftF'), rf = document.getElementById('bmRightF');
       if (!arena || !lf || !rf) return null;
 
@@ -538,9 +563,14 @@ mgEl.hidden = st.fighter === 'megax';
         const tier = this.ratio > 0.66 ? 'crit' : this.ratio > 0.33 ? 'med' : 'light';
         const f = FIGHTERS[st.fighter];
         const baseMv = f.moves[tier];
-        const isFinisher = (st.mHp - baseMv.dmg <= 0);
+        // 最終 BOSS 的偽裝會擋下第一擊
+        const veil = st.stage === 2 && st.veil;
+        const isFinisher = !veil && (st.mHp - baseMv.dmg <= 0);
         const mv = isFinisher ? f.moves.fin : baseMv;
-        const dmg = isFinisher ? st.mHp : mv.dmg;
+        const dmg = veil ? 10 : isFinisher ? st.mHp : mv.dmg;
+        if (veil) st.veil = false;
+        const toRage = st.stage === 2 && !st.rage && !isFinisher && st.mHp - dmg <= st.mMax / 2;
+        if (toRage) st.rage = true;
         st.mHp = Math.max(0, st.mHp - dmg);
         st.lastMove = mv.name;
         const willMega = (st.fighter === 'charizard' && !st.megaDone && st.combo >= MEGA_COMBO && !isFinisher);
@@ -557,19 +587,23 @@ mgEl.hidden = st.fighter === 'megax';
 
         this._later(() => {
           if (isFinisher || tier === 'crit') this.stageBg?.burst();
-          this._pop(72, 10, `-${dmg}`, isFinisher ? '終結一擊！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
+          this._pop(72, 10, `-${dmg}`, veil ? '偽裝被打破了！' : isFinisher ? '終結一擊！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
           if (isFinisher) {
             this.mSprite?.play('ko', { holdLast: true });
-            this._koStamp('K.O.!!');
+            this._koStamp(st.stage === 2 ? 'VICTORY!' : 'K.O.!!');
+            if (st.stage === 1) this._later(() => this._enterFinal(), 2500);
+          } else if (veil) {
+            this.mSprite?.play('disguise');
           } else {
-            this.mSprite?.play('hurt', { loop: false });
+            this.mSprite?.play(st.stage === 2 && tier === 'crit' ? 'hurt_big' : 'hurt', { loop: false, onDone: toRage ? () => this._awaken() : null });
           }
           this._updateUI();
         }, isFinisher ? 520 : 420);
         this._later(() => { arena.classList.remove('finisher-p'); this.stageBg?.setCameraFocus(0, 0); }, isFinisher ? 1500 : 1100);
-        return { moveName: mv.name, ended: st.mHp <= 0 };
+        return { moveName: mv.name, ended: this.isBattleEnded() };
       } else {
         st.combo = 0;
+        if (st.stage === 2) return this._finalStrike(isTimeout, arena, lf, rf);
         const dmg = isTimeout ? 26 : 22;
         const isFinisher = (st.pHp - dmg <= 0);
         st.pHp = Math.max(0, st.pHp - dmg);
@@ -601,19 +635,85 @@ mgEl.hidden = st.fighter === 'megax';
     }
 
     isBattleEnded() {
-      return !!(this.prefs.enabled && this.state && (this.state.pHp <= 0 || this.state.mHp <= 0));
+      const st = this.state;
+      return !!(this.prefs.enabled && st && (st.pHp <= 0 || (st.mHp <= 0 && st.stage === 2)));
+    }
+    // 超夢倒了、最終 BOSS 還沒出場
+    get between() { return !!(this.state && this.state.stage === 1 && this.state.mHp <= 0 && this.state.pHp > 0); }
+    get bossName() { return this.state?.stage === 2 ? FINAL.name : '超夢'; }
+
+    // 最終 BOSS 從黑霧裡現身
+    _enterFinal() {
+      const st = this.state;
+      if (!this.between) return false;
+      Object.assign(st, { stage: 2, mHp: FINAL.hp, mMax: FINAL.hp, veil: true, rage: false, pHp: Math.min(P_MAX, st.pHp + FINAL.heal) });
+      const m = this.mSprite;
+      if (m) { m.setChar('finalboss'); m.rest = 'idle'; m.heat = null; m.play('enter'); }
+      this.stageBg?.setCameraFocus(0.7, 0.1); this.stageBg?.burst();
+      SFX.hit(false, true);
+      this._banner(`最終 BOSS「${FINAL.name}」現身！`, 'fin-boss');
+      this._pop(26, 14, `+${FINAL.heal} HP`, '回復體力', 'blue');
+      this._later(() => this.stageBg?.setCameraFocus(0, 0), 1300);
+      this._updateUI();
+      return true;
+    }
+    // 血量剩一半：扯破偽裝，之後的攻擊更痛
+    _awaken() {
+      const m = this.mSprite; if (!m || this.state?.stage !== 2) return;
+      m.rest = 'rage'; m.play('awaken');
+      this._banner(`${FINAL.name}生氣了！攻擊力上升！`, 'fin-boss');
+      this.stageBg?.setCameraFocus(0.7, 0.1);
+      this._later(() => { this.stageBg?.burst(); SFX.hit(false, true); }, 860);
+      this._later(() => this.stageBg?.setCameraFocus(0, 0), 1700);
+    }
+    // 衝到玩家面前再退回來；位移跟原本的 transform 分開，不會打架
+    _dash(el, lf, [go, near, back, home], len, reach = 0.62) {
+      this.dash?.cancel();
+      if (!el.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+      const a = el.getBoundingClientRect(), b = lf.getBoundingClientRect(), x = -Math.max(0, a.left - b.left - b.width * reach);
+      this.dash = el.animate([
+        { translate: '0px 0px', offset: 0 }, { translate: '0px 0px', offset: go / len, easing: 'cubic-bezier(.5,0,.2,1)' },
+        { translate: `${x}px 0px`, offset: near / len }, { translate: `${x}px 0px`, offset: back / len, easing: 'cubic-bezier(.4,0,.3,1)' },
+        { translate: '0px 0px', offset: Math.min(1, home / len) }, { translate: '0px 0px', offset: 1 },
+      ], { duration: len });
+    }
+    _finalStrike(isTimeout, arena, lf, rf) {
+      const st = this.state, dmg = (isTimeout ? 28 : 22) + (st.rage ? 4 : 0), isFinisher = st.pHp - dmg <= 0;
+      const pool = ['claw', 'rough', 'sneak'].filter((k) => k !== st.lastBoss);
+      const id = isFinisher ? 'finisher' : isTimeout ? 'swords' : pool[Math.floor(Math.random() * pool.length)], mv = FINAL.moves[id];
+      st.lastBoss = id; st.lastMove = mv.name; st.pHp = Math.max(0, st.pHp - dmg);
+      this._banner(`${isFinisher ? '終結技！' : isTimeout ? '時間到！' : ''}${FINAL.name}使出「${mv.name}」！`, isFinisher ? 'fin-boss' : '');
+      if (isFinisher) arena.classList.add('finisher-m');
+      this.stageBg?.setCameraFocus(isFinisher ? 0.7 : 0.4, 0.08);
+      this.mSprite?.play(mv.sheet, { onDone: mv.then ? () => this.mSprite?.play(mv.then) : null });
+      this._dash(rf, lf, mv.dash, mv.len, mv.reach);
+      mv.hits.forEach((t, i) => this._later(() => {
+        const last = i === mv.hits.length - 1;
+        this.stageBg?.setCameraFocus(-0.35, 0.06);
+        this.vfx?.triggerSkill(id === 'rough' ? 'soft_impact' : 'shadow_slash', rf, lf, isFinisher ? 1300 : 900);
+        SFX.hit(false, true);
+        if (id !== 'rough') this.pSprite?.burn('shadow', 0, 0.75);
+        if (!last) { this.pSprite?.play('hurt'); return; }
+        this.stageBg?.burst();
+        this._pop(28, 10, `-${dmg}`, isFinisher ? '終結一擊！' : isTimeout ? '時間到！' : '受到反擊！', 'boss' + (isFinisher ? ' fin' : ''));
+        if (isFinisher) { this.pSprite?.play('ko', { holdLast: true }); this._koStamp('K.O.!!', 'lose'); } else this.pSprite?.play('hurt');
+        this._updateUI();
+      }, t));
+      this._later(() => { arena.classList.remove('finisher-m'); this.stageBg?.setCameraFocus(0, 0); }, mv.len);
+      return { moveName: mv.name, ended: st.pHp <= 0 };
     }
 
     getResultHeadline() {
       if (!this.prefs.enabled || !this.state) return '';
-      if (this.state.mHp <= 0) return '🏆 勝利！你擊敗了學測 BOSS 超夢！';
-      if (this.state.pHp <= 0) return '💀 惜敗！再挑戰一次擊倒超夢！';
-      return `⚔️ 對戰結束（我方 HP ${this.state.pHp} vs 超夢 HP ${this.state.mHp}）`;
+      if (this.state.pHp <= 0) return this.state.stage === 2 ? `打倒了超夢，但輸給最終 BOSS ${FINAL.name}，再挑戰一次！` : '惜敗！再挑戰一次擊倒超夢！';
+      if (this.state.mHp <= 0) return this.state.stage === 2 ? `勝利！你打倒了超夢和最終 BOSS ${FINAL.name}！` : '勝利！你擊敗了超夢！';
+      return `⚔️ 對戰結束（我方 HP ${this.state.pHp} vs ${this.bossName} HP ${this.state.mHp}）`;
     }
 
     destroy() {
       this.stopTimer();
       this._clearTimers();
+      this.dash?.cancel(); this.dash = null;
       cancelAnimationFrame(this.rafId);
       this.vfx?.destroy(); this.vfx = null;
       this.stageBg?.destroy(); this.stageBg = null;

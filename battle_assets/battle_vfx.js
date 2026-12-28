@@ -36,6 +36,8 @@
     emerald_slash: ['#d2ffe0', '#2f5a4e'],
     blue_plasma_fire: ['#b4dcff', '#232c5c'],
     azure_slash: ['#b4dcff', '#232c5c'],
+    shadow_slash: ['#ecd0ff', '#2a1c4a'],
+    soft_impact: ['#ffffff', '#8a7f8a'],
     transform_burst: ['#b9d6ff', '#1c1a44'],
     psychic_telekinesis: ['#ecd0ff', '#3c2a66'],
     volt_rush: ['#fff0b8', '#4a5088'],
@@ -1077,7 +1079,25 @@ void main() {
       });
       this._flare(tx, ty, tr * 5, tr * 5, '#22c55e', 0.75, S * 0.28, S * 0.8);
       this._emit(S * 0.4, S * 0.85, 0.03, () => this._bit({ x: tx + spread(tr * 2.4), y: ty + spread(tr * 1.8), vx: spread(80) * tk, vy: rand(-110, -20) * tk, size: rand(4, 9) * tk, color: '#22c55e', shine: '#f2fff7', life: rand(0.3, 0.6), spin: sign() * rand(3, 8) }));
-    },    azure_slash({ caster, aim, targetEl, S }) {
+    },
+    shadow_slash({ caster, aim, targetEl, S }) { // 最終 BOSS 的爪擊：三道暗紫爪痕加碎片
+      const { k } = caster, { cx: tx, cy: ty, radius: tr, k: tk } = aim, angle = -0.95, ax = Math.cos(angle), ay = Math.sin(angle);
+      this._shake(13, k); this._hit(targetEl);
+      this._star(tx, ty, tr * 1.7, S * 0.22, { colors: VIOLET, points: 20, front: false });
+      this._ring({ x: tx, y: aim.floor, from: tr * 0.3, to: tr * 2.5, life: S * 0.36, k: tk, width: 9, layers: LAYERS.violet });
+      this._flare(tx, ty, tr * 5, tr * 5, '#7a22d8', 0.8, 0, S * 0.6);
+      [-1, 0, 1].forEach((lane) => this.ribbons.push({ delay: (lane + 1) * 0.02, age: 0, life: S * 0.72, layers: [...LAYERS.lilac, [0.12, '#ffffff']], edge: 1, front: true, build: (q) => { const head = easeOut(q / 0.16, 2), tail = ramp(q, 0.3, 1) ** 1.6 * 0.96; if (head - tail < 0.02) return []; const length = tr * (3.1 - Math.abs(lane) * 0.6), width = tr * (lane ? 0.2 : 0.3) * (1 - ramp(q, 0.25, 1) * 0.75); return [Array.from({ length: 40 }, (_, n) => { const s = n / 39, t = lerp(tail, head, s) * 2 - 1, along = (t * length) / 2, across = lane * tr * 0.55 + (1 - t * t) * length * 0.13; return { x: tx + ax * along - ay * across, y: ty + ay * along + ax * across, w: width * Math.sin(Math.PI * s ** 0.85) ** 1.25 }; })]; } }));
+      this._burstBits(tx, ty, 30, tk, ['#2a0f52', '#6b22c9', '#c084fc', '#f3e4ff'], { speed: [180, 640], life: [0.3, 0.7] });
+      this._emit(0, S * 0.5, 0.03, () => this._puff(tx + spread(tr * 1.6), aim.floor - rand(0, 0.8) * tr, tk, '#3a1a5e', { vx: spread(80) * tk, vy: rand(-110, -40) * tk, size: rand(14, 26) * tk, grow: rand(20, 40) * tk, alpha: 0.55, life: S * rand(0.3, 0.5) }));
+    },
+    soft_impact({ caster, aim, targetEl, S }) { // 亂打：小衝擊和煙塵
+      const { cx: tx, cy: ty, radius: tr, k: tk } = aim, x = tx + spread(tr), y = ty + spread(tr * 0.8);
+      this._shake(8, caster.k); this._hit(targetEl);
+      this._star(x, y, tr * 1.1, S * 0.24, { colors: ['#ff8fb8', '#ffd1e2', '#ffffff', '#ffffff'], points: 12, front: true });
+      this._burstBits(x, y, 16, tk, ['#ff8fb8', '#ffd84d', '#ffffff'], { speed: [140, 460], life: [0.25, 0.55] });
+      for (let i = 0; i < 6; i++) this._puff(tx + spread(tr * 1.8), aim.floor, tk, '#e9d7dc', { vx: sign() * rand(60, 220) * tk, vy: rand(-50, -12) * tk, size: rand(14, 24) * tk, grow: rand(20, 40) * tk, life: S * rand(0.35, 0.6), front: true });
+    },
+    azure_slash({ caster, aim, targetEl, S }) {
       const { cx, cy, radius, k } = caster, heading = Math.atan2(aim.cy - cy, aim.cx - cx);
       this._gather(cx, cy, radius, k, S, PLASMA_SLASH.slice(1));
       this._addPillar(caster, S, PLASMA, { up: [0, 0.12], down: [0.26, 0.5], alpha: 0.88 });
