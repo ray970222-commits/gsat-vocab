@@ -1,0 +1,186 @@
+{
+ "char": "waterclone",
+ "source": "waterclone",
+ "bounds": [0, 0, 430, 384],
+ "meta": {
+  "idle": {
+   "file": "waterclone_idle.webp",
+   "cols": 4,
+   "fw": 321,
+   "fh": 308,
+   "ox": 45,
+   "oy": 56
+  },
+  "summon": {
+   "file": "waterclone_summon.webp",
+   "cols": 6,
+   "fw": 342,
+   "fh": 324,
+   "ox": 30,
+   "oy": 60
+  },
+  "light": {
+   "file": "waterclone_light.webp",
+   "cols": 6,
+   "fw": 375,
+   "fh": 293,
+   "ox": 44,
+   "oy": 72
+  },
+  "med": {
+   "file": "waterclone_med.webp",
+   "cols": 6,
+   "fw": 393,
+   "fh": 325,
+   "ox": 30,
+   "oy": 40
+  },
+  "crit": {
+   "file": "waterclone_crit.webp",
+   "cols": 6,
+   "fw": 353,
+   "fh": 293,
+   "ox": 37,
+   "oy": 72
+  },
+  "shatter": {
+   "file": "waterclone_shatter.webp",
+   "cols": 6,
+   "fw": 344,
+   "fh": 310,
+   "ox": 35,
+   "oy": 54
+  }
+ },
+ "erase": { "light:5": [[44, 150, 60, 260]] },
+ "sheets": {
+  "light": {
+   "cols": 6,
+   "seq": [
+    ["idle:0", 20],
+    ["idle:0", "light:0", 0.2, 25],
+    ["idle:0", "light:0", 0.75, 25],
+    ["light:0", 35],
+    ["light:0", "light:1", 0.75, 30],
+    ["light:1", 40],
+    ["light:1", "light:2", 0.75, 30],
+    ["light:2", 45],
+    ["light:2", "light:3", 0.75, 30],
+    ["light:3", 40],
+    ["light:3", "light:4", 0.12, 20],
+    ["light:4", 60],
+    ["light:4", "light:5", 0.3, 35],
+    ["light:4", "light:5", 0.7, 35],
+    ["light:5", 50],
+    ["light:5", "light:6", 0.25, 30],
+    ["light:5", "light:6", 0.75, 30],
+    ["light:6", 35],
+    ["light:6", "light:7", 0.25, 30],
+    ["light:6", "light:7", 0.75, 30],
+    ["light:7", 30],
+    ["light:7", "idle:0", 0.4, 30],
+    ["light:7", "idle:0", 0.85, 30]
+   ]
+  },
+  "med": {
+   "cols": 6,
+   "seq": [
+    ["idle:0", 20],
+    ["idle:0", "med:1", 0.3, 25],
+    ["idle:0", "med:1", 0.75, 25],
+    ["med:1", 45],
+    ["med:1", "med:2", 0.15, 25],
+    ["med:1", "med:2", 0.8, 25],
+    ["med:1", "med:2", 0.92, 25],
+    ["med:2", 45],
+    ["med:2", "med:3", 0.5, 30],
+    ["med:3", 35],
+    ["med:3", "med:4", 0.12, 20],
+    ["med:4", 60],
+    ["med:4", "med:5", 0.25, 30],
+    ["med:4", "med:5", 0.75, 30],
+    ["med:5", 70],
+    ["med:5", "idle:0", 0.1, 30],
+    ["med:5", "idle:0", 0.2, 30],
+    ["med:5", "idle:0", 0.3, 30],
+    ["med:5", "idle:0", 0.72, 30],
+    ["med:5", "idle:0", 0.82, 30],
+    ["med:5", "idle:0", 0.91, 30],
+    ["idle:0", 30]
+   ]
+  },
+  "crit": {
+   "cols": 6,
+   "seq": [
+    ["idle:0", 15],
+    ["idle:0", "crit:0", 0.8, 20],
+    ["crit:0", 30],
+    ["crit:0", "crit:1", 0.15, 20],
+    ["crit:0", "crit:1", 0.8, 20],
+    ["crit:1", 40],
+    ["crit:1", "crit:2", 0.15, 20],
+    ["crit:1", "crit:2", 0.8, 20],
+    ["crit:2", 35],
+    ["crit:2", "crit:3", 0.15, 20],
+    ["crit:3", 50],
+    ["crit:3", "crit:4", 0.35, 25],
+    ["crit:3", "crit:4", 0.75, 25],
+    ["crit:4", 35],
+    ["crit:4", "crit:5", 0.15, 25],
+    ["crit:5", 60],
+    ["crit:5", "crit:6", 0.15, 25],
+    ["crit:5", "crit:6", 0.75, 25],
+    ["crit:6", 40],
+    ["crit:6", "crit:7", 0.3, 25],
+    ["crit:6", "crit:7", 0.75, 25],
+    ["crit:7", 40],
+    ["crit:7", "idle:0", 0.3, 25],
+    ["crit:7", "idle:0", 0.65, 25],
+    ["crit:7", "idle:0", 0.88, 30]
+   ]
+  },
+  "summon": {
+   "cols": 6,
+   "seq": [
+    ["summon:0", 45],
+    ["summon:0", "summon:1", 0.33, 35, "fx"],
+    ["summon:0", "summon:1", 0.67, 35, "fx"],
+    ["summon:1", 60],
+    ["summon:1", "summon:2", 0.25, 30, "fx"],
+    ["summon:1", "summon:2", 0.5, 30, "fx"],
+    ["summon:1", "summon:2", 0.75, 30, "fx"],
+    ["summon:2", 60],
+    ["summon:2", "summon:3", 0.5, 35, "fx"],
+    ["summon:3", 60],
+    ["summon:3", "summon:4", 0.33, 35, "fx"],
+    ["summon:3", "summon:4", 0.67, 35, "fx"],
+    ["summon:4", 60],
+    ["summon:4", "idle:0", 0.25, 35, "fx"],
+    ["summon:4", "idle:0", 0.5, 35, "fx"],
+    ["summon:4", "idle:0", 0.75, 35, "fx"],
+    ["idle:0", 110]
+   ]
+  },
+  "shatter": {
+   "cols": 6,
+   "seq": [
+    ["shatter:1", 55],
+    ["shatter:1", "shatter:2", 0.5, 35, "fx"],
+    ["shatter:2", 55],
+    ["shatter:2", "shatter:3", 0.5, 35, "fx"],
+    ["shatter:3", 45],
+    ["shatter:3", "shatter:4", 0.33, 35, "fade"],
+    ["shatter:3", "shatter:4", 0.67, 35, "fade"],
+    ["shatter:4", 40],
+    ["shatter:4", "shatter:5", 0.33, 35, "fx"],
+    ["shatter:4", "shatter:5", 0.67, 35, "fx"],
+    ["shatter:5", 45],
+    ["shatter:5", "shatter:6", 0.5, 35, "fx"],
+    ["shatter:6", 45],
+    ["shatter:6", "shatter:7", 0.5, 35, "fx"],
+    ["shatter:7", 30],
+    ["shatter:8", 85]
+   ]
+  }
+ }
+}
