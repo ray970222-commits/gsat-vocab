@@ -85,6 +85,7 @@
 - `endure` 是每隻 BOSS 可以撐住 `times` 次，寫在哪個型態就只有那個型態有。`lastStand` 是剩 1 HP 時的攻擊倍率，沒有加成就不要寫。沒有專用圖時 `marks` 寫 `{ thud: 0, charge: 0, say: 0 }`。
 - 特效不要太浮誇，不能完全蓋住被打的角色。
 - 選角卡的 `trait` 要跟實際數值一致。
+- 選角畫面只顯示一張正方形的圖，點下去才跳出介紹。圖放 `battle_assets/cards/<id>.webp`（512×512），由使用者提供，不要自己畫；還沒有圖時會先顯示 `card.icon`，在 REPORT.md 提醒使用者補圖。
 
 引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強。
 

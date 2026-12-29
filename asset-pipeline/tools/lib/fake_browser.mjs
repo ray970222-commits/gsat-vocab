@@ -86,6 +86,7 @@ export function createWorld({ manifest, search = '', seed = 1, images = true, re
     getBoundingClientRect() { const [left, top, width, height] = this.box(); return { left, top, width, height, right: left + width, bottom: top + height }; }
     get offsetWidth() { return this.box()[2]; } get offsetHeight() { return this.box()[3]; } get offsetLeft() { return this.box()[0]; } get offsetTop() { return this.box()[1]; }
     get clientWidth() { return this.box()[2]; } get clientHeight() { return this.box()[3]; }
+    showModal() { this.attrs.open = ''; } close() { delete this.attrs.open; }
     getContext() { return this._ctx ||= context(this); }
     addEventListener(k, f) { (this.listeners[k] ||= []).push(f); }
     animate(frames, opt) {

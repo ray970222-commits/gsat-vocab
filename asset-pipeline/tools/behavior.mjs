@@ -105,10 +105,14 @@ function setup(assets) {
     const cards = html.match(/<button type="button" class="bm-f-card".*?<\/button>/g) || [];
     out[`setup-${f}-${on ? 'on' : 'off'}`] = [`default ${load(createWorld({ manifest: '{}' }), assets).prefs.fighter}`, html.replace(/<button type="button" class="bm-f-card".*?<\/button>/g, ''), ...cards.filter((c) => FIGHTERS.some((x) => c.includes(`data-bm-f="${x}"`)))];
   }
-  // 點卡片真的會換角色
+  // 點角色圖先跳出介紹，按「返回」不換、按「選牠出戰」才換
   const w = createWorld({ manifest: '{}' }), q = load(w, assets), picked = [];
   w.body.innerHTML = q.renderSetupMarkup(); q.bindSetup(w.body, () => picked.push(`${q.prefs.fighter} ${q.prefs.enabled}`));
-  for (const b of w.body.querySelectorAll('[data-bm-f]')) if (FIGHTERS.includes(b.dataset.bmF)) b.onclick();
+  for (const b of w.body.querySelectorAll('[data-bm-f]')) if (FIGHTERS.includes(b.dataset.bmF)) for (const k of ['close', 'pick']) {
+    const box = w.body.querySelector('.bm-info');
+    b.onclick(); const shown = 'open' in box.attrs; box.querySelector(`[data-bm-${k}]`).onclick();
+    picked.push(`${b.dataset.bmF} ${k} ${shown} ${'open' in box.attrs} ${q.prefs.fighter}`);
+  }
   for (const b of w.body.querySelectorAll('[data-bm-on]')) b.onclick();
   out['setup-click'] = picked;
   return out;

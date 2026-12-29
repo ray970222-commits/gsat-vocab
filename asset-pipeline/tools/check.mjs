@@ -107,6 +107,14 @@ await step('角色設定', () => {
   return `現有 ${all.length - fresh.length} 隻、新增 ${fresh.length} 隻${fresh.length ? '（' + fresh.map((c) => c.id).join('、') + '）' : ''}`;
 });
 
+await step('選角圖', async () => {
+  for (const c of all.filter((x) => x.role === 'player')) {
+    const p = path.join(ASSETS, `cards/${c.id}.webp`);
+    if (!fs.existsSync(p)) { warn.push(`${c.id} 還沒有選角圖 cards/${c.id}.webp，選角畫面會先顯示圖示 ${c.card.icon}`); continue; }
+    const i = await sharp(p).metadata(); if (i.width !== i.height) bad.push(`cards/${c.id}.webp 要是正方形`);
+  }
+});
+
 await step('新角色有日文名稱和提示', () => {
   const TEXT = new Set(['name', 'short', 'hint', 'line', 'tag', 'moves', 'trait', 'awaken', 'gain', 'screen', 'wake', 'wakeSub', 'bite', 'biteLine', 'slow', 'blocked', 'blockedSub', 'broken', 'brokenBoost', 'guard', 'guardLine', 'ready', 'on', 'off']);
   const ja = registry('ja').list;
