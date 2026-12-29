@@ -5,6 +5,7 @@
 //   poses  { 名稱: [動作, 第幾格, 'body'?] }，body＝只留最大的一塊（去掉浮在旁邊的影子和特效），並把鋸齒邊修柔
 //   align  姿勢名稱：其他姿勢的腳底和重心都對齊它，交接時才不會跳
 //   maxRot 自動排時最多轉幾度
+//   clean  清掉地面影子和白塊，寫法見 clean_ground.mjs
 //   tracks 手排：[{ pose, keys: [[第幾格, x, y, 旋轉度, 寬, 高, 濃度], ...] }]，同一格有好幾條就依濃度混合
 //   order  自動排：姿勢的順序，或 [姿勢, 停幾格]；多停的格子會往下一個姿勢移動過去
 //   frames、cols、fps、dir（往哪邊退，1 或 -1，x 和旋轉會乘上它）、pivot 旋轉和伸縮的中心
@@ -12,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { REPO } from './build_characters.mjs';
+import { cleanGround } from './clean_ground.mjs';
 
 const S = 512, OFF = 64, ID = [0, 0, 0, 1, 1];
 const lerp = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t);
@@ -87,7 +89,7 @@ export async function tween(file, previewDir) {
     await sharp({ create: { width: S * names.length, height: S, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(parts).png().toFile(srcFile);
   }
   const strip = fs.readFileSync(srcFile), P = {};
-  for (const [i, n] of names.entries()) { const d = await sharp(strip).extract({ left: i * S, top: 0, width: S, height: S }).ensureAlpha().raw().toBuffer(); if (c.poses[n][2] === 'body') { largestBlob(d); soften(d); } P[n] = premul(d); }
+  for (const [i, n] of names.entries()) { const d = await sharp(strip).extract({ left: i * S, top: 0, width: S, height: S }).ensureAlpha().raw().toBuffer(); if (c.clean?.poses[n]) cleanGround(d, S, c.clean.poses[n], c.clean.cool); if (c.poses[n][2] === 'body') { largestBlob(d); soften(d); } P[n] = premul(d); }
   if (c.align) { const [ax, ay] = stance(P[c.align]); for (const n of names) if (n !== c.align) { const [x, y] = stance(P[n]), o = new Float32Array(S * S * 4); draw(o, P[n], [Math.round(ax - x), ay - y, 0, 1, 1], c.pivot, 1); P[n] = o; } }
   const N = c.frames, pivot = c.pivot, dir = c.dir || 1, F = [];
   if (c.order) {

@@ -1,0 +1,9 @@
+{
+ "char": "finalboss",
+ "sheet": "ko",
+ "source": "finalboss_ko_src.webp",
+ "frames": {
+  "7": { "y": 328, "violet": 118, "flecks": true },
+  "8": { "y": 328, "violet": 118, "flecks": true }
+ }
+}

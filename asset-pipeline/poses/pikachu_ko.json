@@ -46,5 +46,57 @@
   "p30",
   "p32",
   ["p34", 1]
- ]
+ ],
+ "clean": {
+  "poses": {
+   "p14": {
+    "y": 250,
+    "flecks": true,
+    "all": true
+   },
+   "p16": {
+    "y": 250,
+    "flecks": true,
+    "all": true
+   },
+   "p18": {
+    "y": 250,
+    "flecks": true,
+    "all": true
+   },
+   "p20": {
+    "y": 250,
+    "flecks": true,
+    "all": true
+   },
+   "p24": {
+    "y": 326,
+    "all": true
+   },
+   "p26": {
+    "y": 326,
+    "all": true
+   },
+   "p22": {
+    "y": 300,
+    "all": true
+   },
+   "p28": {
+    "y": 300,
+    "all": true
+   },
+   "p30": {
+    "y": 300,
+    "all": true
+   },
+   "p32": {
+    "y": 300,
+    "all": true
+   },
+   "p34": {
+    "y": 300,
+    "all": true
+   }
+  }
+ }
 }
