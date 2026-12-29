@@ -13,7 +13,7 @@
   const M_MAX = 130;
   // 打倒超夢後出場的最終 BOSS。hit＝幾毫秒後打中；dash＝[開始衝, 到玩家面前, 開始退, 回到原位]
   const FINAL = {
-    name: '謎擬Q', hp: 160, heal: 30,
+    name: '謎擬Q', hp: 200, heal: 30,
     moves: {
       claw: { name: '暗影爪', sheet: 'claw', hits: [330], dash: [60, 240, 620, 900], len: 1000 },
       rough: { name: '嬉鬧', sheet: 'rough', hits: [470, 830, 1180], dash: [210, 420, 1420, 1900], len: 2250, reach: 0.12 },
@@ -47,9 +47,9 @@
     megax: {
       name: '超級噴火龍 X', sub: 'MEGA X', icon: '💎',
       moves: {
-        light: { name: '蒼炎龍爪', sheet: 'blue_claw', vfx: 'azure_slash', dmg: 18, lunge: true, pop: 'blue', hint: '💎 蒼炎龍爪' },
-        med:   { name: '龍之波動', sheet: 'dragon_pulse', vfx: 'blue_plasma_fire', dmg: 26, lunge: false, pop: 'blue', hint: '🔵 龍之波動！' },
-        crit:  { name: '蒼藍閃焰衝鋒', sheet: 'flare_blitz', vfx: 'blue_plasma_fire', dmg: 34, lunge: true, pop: 'blue', hint: '💎 蒼藍閃焰衝鋒！' },
+        light: { name: '蒼炎龍爪', sheet: 'blue_claw', vfx: 'azure_slash', dmg: 20, lunge: true, pop: 'blue', hint: '💎 蒼炎龍爪' },
+        med:   { name: '龍之波動', sheet: 'dragon_pulse', vfx: 'blue_plasma_fire', dmg: 30, lunge: false, pop: 'blue', hint: '🔵 龍之波動！' },
+        crit:  { name: '蒼藍閃焰衝鋒', sheet: 'flare_blitz', vfx: 'blue_plasma_fire', dmg: 40, lunge: true, pop: 'blue', hint: '💎 蒼藍閃焰衝鋒！' },
         fin:   { name: '終結技・蒼藍爆炸烈焰', sheet: 'finisher', vfx: 'blue_plasma_fire', dmg: 56, lunge: false, pop: 'blue fin' },
       },
     },
@@ -59,9 +59,9 @@
   FIGHTERS.pikay = {
     name: '皮卡丘・噴火龍 Y', short: '皮卡丘 Y', sub: 'MEGA Y', icon: '🔥',
     moves: {
-      light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, stop: 0.05, dash: [190, 560, 710, 950], len: 1255, dmg: 18, pop: 'light', hint: '💨 強化衝撞' },
-      med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 720], hit: 11, boom: 'boom', dmg: 26, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
-      crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_beam', cast: [8, 1000], hit: 12, dmg: 34, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
+      light: { name: '強化衝撞', sheet: 'tackle', vfx: 'heat_tackle', cast: [9, 700], hit: 9, stop: 0.05, dash: [190, 560, 710, 950], len: 1255, dmg: 20, pop: 'light', hint: '💨 強化衝撞' },
+      med:   { name: '日輪烈焰電球', sheet: 'orb', vfx: 'solar_orb', cast: [8, 720], hit: 11, boom: 'boom', dmg: 30, pop: 'fire', hint: '☀️ 日輪烈焰電球！' },
+      crit:  { name: '噴火龍 Y 虛影・爆炸烈焰電擊', sheet: 'strong', vfx: 'fire_beam', cast: [8, 1000], hit: 12, dmg: 40, pop: 'fire', hint: '🔥 噴火龍 Y 虛影！' },
       fin:   { name: '極焰電神雷鳴', sheet: 'strong', vfx: 'flame_dive', cast: [7, 1000], hit: 12, dmg: 56, pop: 'fire fin' },
     },
   };
@@ -78,9 +78,9 @@
   FIGHTERS.sylveon = {
     name: '仙子伊布', sub: '進化', icon: '🎀',
     moves: {
-      light: { name: '優雅緞帶輕拂', sheet: 'swipe', vfx: 'ribbon_pop', cast: [5, 700], hit: 6, dash: [120, 330, 505, 850], len: 1265, reach: 0.42, burn: false, dmg: 18, pop: 'fairy', hint: '🎀 優雅緞帶輕拂' },
-      med:   { name: '月亮之力・月華星落', sheet: 'moon', vfx: 'moon_pop', cast: [10, 850], hit: 11, shock: 10, stop: 0.05, shot: ['orb', 7, 10], boom: 'moon_boom', burn: false, dmg: 26, pop: 'fairy', hint: '🌙 月亮之力！' },
-      crit:  { name: '妖精落花風暴・華麗緞帶舞', sheet: 'petal', vfx: 'petal_pop', cast: [10, 900], hit: 11, shock: 10, stop: 0.055, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, dmg: 34, pop: 'fairy', hint: '🌸 妖精落花風暴！' },
+      light: { name: '優雅緞帶輕拂', sheet: 'swipe', vfx: 'ribbon_pop', cast: [5, 700], hit: 6, dash: [120, 330, 505, 850], len: 1265, reach: 0.42, burn: false, dmg: 20, pop: 'fairy', hint: '🎀 優雅緞帶輕拂' },
+      med:   { name: '月亮之力・月華星落', sheet: 'moon', vfx: 'moon_pop', cast: [10, 850], hit: 11, shock: 10, stop: 0.05, shot: ['orb', 7, 10], boom: 'moon_boom', burn: false, dmg: 30, pop: 'fairy', hint: '🌙 月亮之力！' },
+      crit:  { name: '妖精落花風暴・華麗緞帶舞', sheet: 'petal', vfx: 'petal_pop', cast: [10, 900], hit: 11, shock: 10, stop: 0.055, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, dmg: 40, pop: 'fairy', hint: '🌸 妖精落花風暴！' },
       fin:   { name: '極光花海・妖精落花風暴', sheet: 'petal', vfx: 'petal_pop', cast: [10, 1200], hit: 11, shock: 10, stop: 0.06, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, dmg: 56, pop: 'fairy fin' },
     },
   };
