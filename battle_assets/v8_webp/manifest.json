@@ -360,21 +360,23 @@
   },
   "guard": {
    "file": "v8_webp/mewtwo_guard.webp",
-   "frames": 2,
-   "cols": 2,
+   "frames": 4,
+   "cols": 4,
    "rows": 1,
-   "fw": 309,
-   "fh": 328,
-   "ox": 50,
+   "fw": 323,
+   "fh": 330,
+   "ox": 43,
    "oy": 54,
    "cell": 384,
    "fps": 18,
    "dur": [
-    1000,
-    1000
+    550,
+    600,
+    450,
+    450
    ],
    "cyc": 1,
-   "mix": 0.4
+   "mix": 0.18
   },
   "crack": {
    "file": "v8_webp/mewtwo_crack.webp",
@@ -413,6 +415,30 @@
    "oy": 73,
    "cell": 384,
    "fps": 18
+  },
+  "break": {
+   "file": "v8_webp/mewtwo_break.webp",
+   "frames": 9,
+   "cols": 4,
+   "rows": 3,
+   "fw": 332,
+   "fh": 329,
+   "ox": 40,
+   "oy": 55,
+   "cell": 384,
+   "fps": 18,
+   "dur": [
+    85,
+    110,
+    150,
+    105,
+    105,
+    90,
+    70,
+    65,
+    70
+   ],
+   "mix": 0.03
   }
  },
  "finalboss": {

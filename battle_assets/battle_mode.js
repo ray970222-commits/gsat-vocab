@@ -257,7 +257,7 @@
       this.loop = loop;
       this.holdLast = holdLast;
       this.onDone = onDone;
-      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = moveId === 'barrier' ? 0.05 : this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : this.charId === 'eevee' || this.charId === 'sylveon' ? 0.035 : 0.16; // 披風皮卡丘的收招已經補過中間格
+      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = moveId === 'barrier' || moveId === 'break' ? 0.05 : this.shownId === 'break' ? 0.08 : this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : this.charId === 'eevee' || this.charId === 'sylveon' ? 0.035 : 0.16; // 披風皮卡丘的收招已經補過中間格
       loadSheet(this.charId, moveId);
     }
     step(dt) {
@@ -312,7 +312,7 @@
         draw(k); ctx.restore();
       } else draw(idx);
       // 光罩算在這一格裡一起融接，換動作時盾才不會閃斷
-      if (this.shield && !['guard', 'crack', 'barrier', 'ko'].includes(this.moveId)) {
+      if (this.shield && !['guard', 'crack', 'barrier', 'break', 'ko'].includes(this.moveId)) {
         const e = loadSheet('mewtwo', 'shield'), o = e?.meta;
         if (e?.ready) ctx.drawImage(e.img, this.shield === 'cracked' ? o.fw : 0, 0, o.fw, o.fh, o.ox + this.px, o.oy + this.py, o.fw, o.fh);
       }
@@ -700,7 +700,14 @@
       m.play('barrier', { loop: false, onFrame: (i) => { if (i === 3) SFX.charge(); if (i === 6) { m.shield = st.barrier; this._updateUI(); } } });
       this._later(() => { m.shield = st.barrier; this._updateUI(); }, 1000);
     }
-    // 破盾：短暫閃光加六角碎片
+    // 破盾動畫：第 2 格爆裂，配碎盾聲、小震動和卡幀
+    _crash(at) {
+      this.mSprite?.play('break', { loop: false, onFrame: (i) => {
+        if (i === 1) { SFX.shatter(); this._thud(); for (const m of [this.pSprite, this.mSprite]) if (m) m.hold = 0.045; }
+        at(i);
+      } });
+    }
+    // 破盾圖還沒載到時：短暫閃光加六角碎片
     _shatter(big) {
       const rf = document.getElementById('bmRightF'); if (!rf) return;
       const box = document.createElement('div'); box.className = 'bm-shards' + (big ? ' big' : '');
@@ -895,10 +902,13 @@
           if (this.pending !== hitId) return; this.pending = null;
           if (isFinisher || tier === 'crit') this.stageBg?.burst();
           if (shielded) this._syncShield();
-          if (broke) this._shatter(broke === 'pierce');
+          const crash = broke && loadSheet('mewtwo', 'break')?.ready;
+          if (broke && !crash) this._shatter(broke === 'pierce'); // 破盾圖還沒載到時的備用碎片
           this._pop(blocked ? 76 : 80, 13, blocked ? '沒打破！' : `-${pierce && !isFinisher ? raw : dmg}`, blocked ? '答得太慢' : veil ? (boost > 1 ? '破偽裝！傷害 +50%' : '偽裝被打破了！') : isFinisher ? '終結一擊！' : shielded && !pierce ? '屏障！傷害減半' : boost > 1 ? '羈絆反擊！傷害 +50%！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
           if (isFinisher) {
-            this.mSprite?.play('ko', { holdLast: true });
+            // 破盾同時擊倒：碎裂前三格播完直接倒地，不會站回來
+            const fall = () => this.mSprite?.play('ko', { holdLast: true });
+            if (crash) this._crash((i) => { if (i === 3) fall(); }); else fall();
             this._koStamp(st.stage === 2 ? 'VICTORY!' : 'K.O.!!');
             if (st.stage === 1) {
               // 要進化的話，等進化播完最終 BOSS 才登場
@@ -910,11 +920,15 @@
           } else if (veil) {
             this.mSprite?.play('disguise');
           } else {
-            this.mSprite?.play(st.stage === 2 && tier === 'crit' ? 'hurt_big' : 'hurt', { loop: false, onDone: toRage ? () => this._awaken() : opens ? () => this._openBarrier() : null });
+            const backlash = () => { this._banner(`念力屏障擊碎！反噬傷害 -${BARRIER.backlash} HP！`, 'guard'); this._pop(66, 30, `-${BARRIER.backlash}`, '反噬', 'boss'); };
+            const crumble = () => this._banner('念力屏障碎裂了！', 'guard');
+            if (crash) this._crash((i) => { if (i === 2 && pierce) backlash(); if (i === 1 && !pierce) crumble(); });
+            else {
+              this.mSprite?.play(st.stage === 2 && tier === 'crit' ? 'hurt_big' : 'hurt', { loop: false, onDone: toRage ? () => this._awaken() : opens ? () => this._openBarrier() : null });
+              if (pierce) this._later(backlash, 320); else if (broke) crumble();
+            }
             if (opens) this._later(() => this._openBarrier(), 2600); // 受擊圖沒載到也會開盾
-            if (pierce) { this._banner(`念力屏障擊碎！反噬傷害 -${BARRIER.backlash} HP！`, 'guard'); this._later(() => this._pop(66, 30, `-${BARRIER.backlash}`, '反噬', 'boss'), 320); }
-            else if (broke) this._banner('念力屏障碎裂了！', 'guard');
-            else if (shielded) this._banner('念力屏障出現裂痕！再 1 擊破盾，快速答題可直接貫穿！', 'guard');
+            if (shielded && !broke) this._banner('念力屏障出現裂痕！再 1 擊破盾，快速答題可直接貫穿！', 'guard');
           }
           this._updateUI();
         };
