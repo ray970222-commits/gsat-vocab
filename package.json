@@ -1,0 +1,18 @@
+{
+  "name": "gsat-vocab-tools",
+  "private": true,
+  "type": "module",
+  "description": "只給本機的角色匯入工具用，網站本身不需要安裝任何套件",
+  "scripts": {
+    "watch:characters": "node asset-pipeline/watch_incoming.mjs",
+    "job": "node asset-pipeline/tools/import_job.mjs",
+    "build:characters": "node asset-pipeline/tools/build_characters.mjs",
+    "cut": "node asset-pipeline/tools/cut_sheet.mjs",
+    "hash": "node asset-pipeline/tools/update_sw.mjs",
+    "sync:japanese": "node asset-pipeline/tools/sync_japanese.mjs",
+    "check": "node asset-pipeline/tools/check.mjs"
+  },
+  "devDependencies": {
+    "sharp": "0.35.6"
+  }
+}

@@ -1,0 +1,166 @@
+// npm run check：上線前的總檢查。全部通過才可以 commit
+//   --lock  把現有角色的檔案指紋重新記下來（只有使用者同意改現有角色時才能用）
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import sharp from 'sharp';
+import { REPO, bundle } from './build_characters.mjs';
+import { expected, sites, JAPANESE } from './update_sw.mjs';
+import { plan } from './sync_japanese.mjs';
+import { compare, battle, BOSSES as OLD_BOSSES, FIGHTERS as OLD_FIGHTERS } from './behavior.mjs';
+
+const ASSETS = path.join(REPO, 'battle_assets'), LOCK = path.join(import.meta.dirname, 'baseline/locked_characters.json');
+const lock = JSON.parse(fs.readFileSync(LOCK, 'utf8')), bad = [], warn = [];
+const md5 = (b) => crypto.createHash('md5').update(b).digest('hex');
+const step = async (name, fn) => { const n = bad.length; let extra; try { extra = await fn(); } catch (e) { bad.push(e.message); } console.log(`${bad.length > n ? '✗' : '✓'} ${name}${extra ? '：' + extra : ''}`); for (const b of bad.slice(n, n + 25)) console.log('    ' + b); };
+const manifest = JSON.parse(fs.readFileSync(path.join(ASSETS, 'v8_webp/manifest.json'), 'utf8'));
+const registry = (lang) => { const w = { BATTLE_LANG: lang }; w.window = w; vm.runInNewContext(bundle(ASSETS), w); return w.BattleCharacters; };
+
+const lockNow = () => {
+  const out = {};
+  for (const id of lock.ids) out[`characters/${id}.js`] = md5(fs.readFileSync(path.join(ASSETS, `characters/${id}.js`)));
+  for (const c of lock.sheets) { out[`manifest:${c}`] = md5(JSON.stringify(manifest[c])); for (const v of Object.values(manifest[c])) out[v.file] = md5(fs.readFileSync(path.join(ASSETS, v.file))); }
+  return out;
+};
+if (process.argv.includes('--lock')) { lock.files = lockNow(); fs.writeFileSync(LOCK, JSON.stringify(lock, null, 1) + '\n'); console.log(`已鎖定 ${Object.keys(lock.files).length} 個檔案`); process.exit(0); }
+
+await step('程式語法', () => {
+  for (const f of ['battle_mode.js', 'battle_vfx.js', 'characters.js', 'stage_bg/battle-stage-bg.js']) {
+    try { execFileSync(process.execPath, ['--check', path.join(ASSETS, f)], { stdio: 'pipe' }); } catch (e) { bad.push(`${f}：${String(e.stderr).split('\n').slice(0, 5).join(' ')}`); }
+  }
+  for (const [repo, , name] of sites()) {
+    const html = fs.readFileSync(path.join(repo, 'index.html'), 'utf8'), a = html.indexOf('battle_assets/characters.js'), b = html.indexOf('battle_assets/battle_mode.js');
+    if (a < 0 || a > b) bad.push(`${name} 的 index.html 沒有在 battle_mode.js 前面載入 characters.js`);
+  }
+});
+
+await step('characters.js 是最新的', () => { if (fs.readFileSync(path.join(ASSETS, 'characters.js'), 'utf8') !== bundle(ASSETS)) bad.push('角色檔改過但還沒合成，請執行 npm run build:characters'); });
+
+await step('現有角色的設定和圖沒有被改到', () => {
+  const now = lockNow();
+  for (const [k, v] of Object.entries(lock.files || {})) if (now[k] !== v) bad.push(`${k} 被改過`);
+  if (!lock.files) bad.push('還沒有鎖定清單');
+});
+
+// ---- 角色設定：欄位只能用引擎認得的，寫錯字或寫了引擎沒有的機制都會擋下 ----
+const KEYS = {
+  common: 'id role order lang default char name style',
+  player: 'card bigCanvas forms evolve', card: 'icon tag moves trait',
+  form: 'evolved power name short sub icon burn finBar comboClass breath blend heal endure ko moves lang',
+  move: 'name sheet tall vfx cast hit shock stop dash len reach burn shot boom lunge pop hint dmg',
+  evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
+  heal: 'crit med light name sheet at', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
+  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool dream veil big picks onTimeout onFinish moves hp heal power hit',
+  dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
+  frameMove: 'name sheet odds hit shot boom stop dash reach slash', timedMove: 'name sheet vfx burn hits dash len reach then wait',
+};
+const SKILLS = new Set([...fs.readFileSync(path.join(ASSETS, 'battle_vfx.js'), 'utf8').matchAll(/^ {4}([a-z_]+): \['#/gm)].map((m) => m[1]));
+const FINAL_SHEETS = ['idle', 'rage', 'enter', 'awaken', 'hurt', 'hurt_big', 'ko'], PLAYER_SHEETS = ['idle', 'hurt', 'ko'];
+const all = registry('zh').list, fresh = all.filter((c) => !lock.ids.includes(c.id));
+const keys = (o, names, where) => { for (const k of Object.keys(o || {})) if (!names.some((n) => KEYS[n].split(' ').includes(k))) bad.push(`${where} 有引擎不認得的欄位「${k}」`); };
+const sheet = (c, s, where) => { if (!manifest[c]?.[s]) bad.push(`${where} 要用的圖 ${c}/${s} 不存在`); return manifest[c]?.[s]; };
+const frame = (m, i, where) => { if (m && i !== undefined && !(Number.isInteger(i) && i >= 0 && i < m.frames)) bad.push(`${where}：第 ${i} 格超出範圍（這張圖只有 ${m.frames} 格，從 0 算）`); };
+const skill = (v, where) => { if (v && !SKILLS.has(v)) bad.push(`${where}：沒有「${v}」這個特效`); };
+const shoot = (c, mv, w) => { const m = sheet(c, mv.sheet, w); frame(m, mv.hit, w); frame(m, mv.shock, w); frame(m, mv.cast?.[0], w); if (mv.shot) { sheet(c, mv.shot[0], w); frame(m, mv.shot[1], w); frame(m, mv.shot[2], w); if (!manifest[c]?.[mv.shot[0]]?.at) bad.push(`${w}：飛行物 ${mv.shot[0]} 少了 at，spec 的 type 要寫 shot`); } if (mv.boom) sheet(c, mv.boom, w); };
+
+await step('角色設定', () => {
+  if (all.filter((c) => c.role === 'opener').length !== 1) bad.push('第一隻 BOSS（opener）只能有一隻，要換人得先問使用者');
+  const ids = [...all.map((c) => c.id), ...all.flatMap((c) => Object.keys(c.forms || {}).filter((f) => f !== c.id)), ...all.filter((c) => c.char && c.char !== c.id).map((c) => c.char)];
+  for (const id of new Set(ids)) if (ids.indexOf(id) !== ids.lastIndexOf(id)) bad.push(`代號「${id}」重複`);
+  for (const role of ['player', 'final']) { const o = all.filter((c) => c.role === role).map((c) => c.order); if (new Set(o).size !== o.length || o.some((x) => !Number.isInteger(x))) bad.push(`${role} 的 order 重複或沒寫`); }
+  if (all.filter((c) => c.default).length !== 1) bad.push('預設角色只能有一隻');
+  for (const c of fresh) {
+    const w = c.id;
+    if (c.role === 'player') {
+      keys(c, ['common', 'player'], w); keys(c.card, ['card'], `${w}.card`);
+      if (!c.forms?.[c.id]) { bad.push(`${w} 少了同名的基本型態`); continue; }
+      for (const [f, d] of Object.entries(c.forms)) {
+        const a = `${w}.${f}`; keys(d, ['form'], a); for (const s of PLAYER_SHEETS) sheet(f, s, a);
+        for (const t of ['light', 'med', 'crit', 'fin']) { const mv = d.moves?.[t]; if (!mv) { bad.push(`${a} 少了招式 ${t}`); continue; } const b = `${a}.${t}`; keys(mv, ['move'], b); skill(mv.vfx, b); if (!mv.vfx) bad.push(`${b} 沒寫 vfx`); shoot(f, mv, b); if (t !== 'fin' && !mv.hint) bad.push(`${b} 沒寫 hint`); if (!(mv.dmg > 0)) bad.push(`${b} 的傷害算不出來`); }
+        if (d.power > 1.35 || d.power < 0.7) warn.push(`${a} 的 power 是 ${d.power}，超出現有角色的範圍（1～1.35）`);
+        if (d.heal) { keys(d.heal, ['heal'], `${a}.heal`); if (d.heal.sheet) frame(sheet(f, d.heal.sheet, `${a}.heal`), d.heal.at, `${a}.heal`); }
+        if (d.endure) { keys(d.endure, ['endure'], `${a}.endure`); if (!d.endure.marks) bad.push(`${a}.endure 少了 marks`); if (d.endure.sheet) for (const i of Object.values(d.endure.marks || {})) frame(sheet(f, d.endure.sheet, `${a}.endure`), i, `${a}.endure`); }
+        if (d.ko) for (const i of Object.values(d.ko)) frame(manifest[f]?.ko, i, `${a}.ko`);
+        keys(d.breath, ['breath'], `${a}.breath`); keys(d.blend, ['blend'], `${a}.blend`);
+      }
+      if (c.evolve) { const e = c.evolve, from = e.from || c.id; keys(e, ['evolve'], `${w}.evolve`); if (!c.forms[e.to]?.evolved) bad.push(`${w}.evolve.to 指到的型態不存在，或少了 evolved: true`); frame(sheet(from, e.sheet, `${w}.evolve`), e.flash, `${w}.evolve`); if (e.pre) sheet(from, e.pre, `${w}.evolve`); skill(e.skill, `${w}.evolve`); }
+    } else if (c.role === 'final') {
+      keys(c, ['common', 'final'], w); if (!c.char) { bad.push(`${w} 沒寫 char`); continue; }
+      for (const s of FINAL_SHEETS) sheet(c.char, s, w);
+      if (c.style !== 'frames') bad.push(`${w} 的 style 要寫 frames`);
+      if (!c.moves?.[c.big]) bad.push(`${w}.big 要指定一個招式`);
+      for (const [k, mv] of Object.entries(c.moves || {})) { const b = `${w}.${k}`; keys(mv, ['frameMove'], b); shoot(c.char, mv, b); skill(mv.slash, b); if (mv.odds?.length !== 2) bad.push(`${b}.odds 要有兩個數字`); if (!mv.shot && !mv.dash) bad.push(`${b} 要有 shot（遠程）或 dash（近身）`); }
+      if (Object.keys(c.moves || {}).length < 2) bad.push(`${w} 至少要兩招，不然會一直重複`);
+      if (c.dream) { keys(c.dream, ['dream'], `${w}.dream`); keys(c.dream.text, ['dreamText'], `${w}.dream.text`); }
+      if (c.veil) { keys(c.veil, ['veil'], `${w}.veil`); keys(c.veil.text, ['veilText'], `${w}.veil.text`); sheet(c.char, c.veil.sheet, `${w}.veil`); }
+      frame(manifest[c.char]?.awaken, c.burst, `${w}.burst`); frame(manifest[c.char]?.ko, c.koCool, `${w}.koCool`);
+      if (!c.awaken) bad.push(`${w} 沒寫 awaken（半血時的提示）`);
+    } else bad.push(`${w} 的 role「${c.role}」不能自動匯入`);
+  }
+  return `現有 ${all.length - fresh.length} 隻、新增 ${fresh.length} 隻${fresh.length ? '（' + fresh.map((c) => c.id).join('、') + '）' : ''}`;
+});
+
+await step('新角色有日文名稱和提示', () => {
+  const TEXT = new Set(['name', 'short', 'hint', 'line', 'tag', 'moves', 'trait', 'awaken', 'gain', 'screen', 'wake', 'wakeSub', 'bite', 'biteLine', 'slow', 'blocked', 'blockedSub', 'broken', 'brokenBoost']);
+  const ja = registry('ja').list;
+  const walk = (a, b, w) => { for (const [k, v] of Object.entries(a || {})) { if (k === 'lang') continue; if (typeof v === 'string') { if (TEXT.has(k) && /[\u4e00-\u9fff]/.test(v) && v === b?.[k]) bad.push(`${w}.${k} 還是中文：${v}`); } else if (Array.isArray(v)) { if (k === 'tag' && String(v) === String(b?.[k])) bad.push(`${w}.${k} 還是中文`); } else if (v && typeof v === 'object') walk(v, b?.[k], `${w}.${k}`); } };
+  for (const c of fresh) { const j = ja.find((x) => x.id === c.id); if (j?.lang !== 'ja') bad.push(`${c.id} 沒寫 ja`); else walk(c, j, c.id); }
+});
+
+await step('圖檔', async () => {
+  const locked = new Set(lock.sheets), used = new Set(), engine = fs.readFileSync(path.join(ASSETS, 'battle_mode.js'), 'utf8') + fs.readFileSync(path.join(ASSETS, 'battle_mode.css'), 'utf8'); let kb = 0;
+  for (const [c, sheets] of Object.entries(manifest)) for (const [n, v] of Object.entries(sheets)) {
+    const w = `${c}/${n}`, p = path.join(ASSETS, v.file); used.add(path.basename(v.file));
+    if (!fs.existsSync(p)) { bad.push(`${w} 找不到 ${v.file}`); continue; }
+    if (v.dur && v.dur.length !== v.frames) bad.push(`${w} 的 dur 數量跟格數不同`);
+    if (locked.has(c)) continue;
+    const i = await sharp(p).metadata(); kb += fs.statSync(p).size / 1024;
+    if (i.width !== v.cols * v.fw || i.height !== v.rows * v.fh || v.cols * v.rows < v.frames) bad.push(`${w} 圖的尺寸跟 manifest 不合`);
+    if (!i.hasAlpha) bad.push(`${w} 沒有透明背景`);
+    if (i.width > 4096 || i.height > 4096) bad.push(`${w} 是 ${i.width}×${i.height}，超過手機安全上限 4096`);
+    if (n === 'idle') { const foot = v.oy + v.fh; if (foot < 345 || foot > 384) bad.push(`${w} 腳底在 ${foot}，應該在 345～384`); }
+  }
+  for (const f of fs.readdirSync(path.join(ASSETS, 'v8_webp'))) if (f.endsWith('.webp') && !used.has(f) && !engine.includes(f)) bad.push(`v8_webp/${f} 沒有被用到`);
+  if (kb > 6000 * Math.max(1, fresh.length)) warn.push(`新角色的圖共 ${(kb / 1024).toFixed(1)} MB，比現有角色大`);
+  return fresh.length ? `新角色共 ${kb.toFixed(0)} KB` : '';
+});
+
+const quick = process.argv.includes('--quick');
+if (!quick) await step('現有角色的對戰行為', async () => {
+  const r = await compare(ASSETS);
+  for (const b of r.bad) bad.push(`${b.scene} 第 ${b.line} 筆不同：${String(b.before.at(-1)).slice(0, 160)} → ${String(b.after.at(-1)).slice(0, 160)}`);
+  return `${r.scenes} 個場景、${r.events} 筆動作`;
+});
+
+if (fresh.length) await step('新角色試打（中文和日文各打一輪）', async () => {
+  const rep = (x, n) => Array(n).fill(x);
+  const S = { win: rep('crit', 30), slow: [...rep('light', 12), ...rep('med', 30)], lose: rep('miss', 9), late: rep('timeout', 9), bossLose: [...rep('crit', 8), 'miss', 'med', ...rep('miss', 9)], bossLate: [...rep('crit', 8), 'timeout', 'med', ...rep('timeout', 8)], rage: [...rep('crit', 11), ...rep('miss', 9)] };
+  for (const c of fresh) {
+    const seen = new Set(); let n = 0;
+    const pairs = c.role === 'player' ? all.filter((b) => b.role === 'final').map((b) => [c.id, b.id]) : [...new Set([...OLD_FIGHTERS, ...fresh.filter((x) => x.role === 'player').map((x) => x.id)])].map((f) => [f, c.id]);
+    for (const [fighter, boss] of pairs) for (const lang of ['zh', 'ja']) for (const [name, steps] of Object.entries(S)) for (const seed of c.role === 'final' && /Lose|rage/.test(name) ? [1, 2, 3, 4] : [1]) {
+      const w = `${fighter} 對 ${boss}（${name}、${lang}）`; n++;
+      const { log, end } = await battle(ASSETS, { fighter, boss, steps, lang, seed, gap: 2600 });
+      const junk = log.find((l) => / (html|text|insert|aria-label)=/.test(l) && /undefined|NaN|\[object|\{n\}/.test(l)) || log.find((l) => /(draw|style).*NaN/.test(l));
+      if (junk) bad.push(`${w} 畫面出現壞掉的內容：${junk.slice(0, 200)}`);
+      if (!end.ended) bad.push(`${w} 打完 ${end.questions} 題還沒分出勝負`);
+      if (/^win|^slow/.test(name) !== /勝利/.test(end.headline) && end.ended && name !== 'slow') bad.push(`${w} 結果不合理：${end.headline}`);
+      for (const l of log) { const m = l.match(/使出「(.+?)」| の (.+?)！/); if (m) seen.add(m[1] || m[2]); }
+    }
+    const names = c.role === 'player' ? Object.values(c.forms).flatMap((f) => Object.values(f.moves).map((m) => m.name)) : Object.values(c.moves).map((m) => m.name);
+    for (const m of names) if (!seen.has(m)) warn.push(`${c.id} 的「${m}」在試打裡沒有出現過，請另外確認`);
+    console.log(`    ${c.id} 試打 ${n} 場`);
+  }
+});
+
+await step('兩個網站同步、sw.js 指紋', () => {
+  if (fs.existsSync(JAPANESE)) { const p = plan(); if (p.copy.length + p.extra.length) bad.push(`日文站還有 ${p.copy.length + p.extra.length} 個檔案沒同步，請執行 npm run sync:japanese`); } else warn.push('找不到日文站資料夾，沒有檢查日文站');
+  const n = []; for (const [repo, scope, name] of sites()) { const r = expected(repo, scope); if (r.changed.length) bad.push(`${name}有 ${r.changed.length} 個指紋不對，請執行 npm run hash：${r.changed.slice(0, 5).join('、')}`); n.push(`${name} ${r.count} 個`); }
+  return n.join('、');
+});
+
+for (const w of warn) console.log('⚠ ' + w);
+console.log(bad.length ? `\n✗ 檢查沒過，共 ${bad.length} 個問題` : '\n✓ 全部通過');
+process.exit(bad.length ? 1 : 0);

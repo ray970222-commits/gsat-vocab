@@ -401,6 +401,7 @@ if('serviceWorker' in navigator){const sw=navigator.serviceWorker,had=!!sw.contr
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 </script>
 <script src="battle_assets/battle_vfx.js"></script>
+<script src="battle_assets/characters.js"></script>
 <script src="battle_assets/battle_mode.js"></script>
 <script type="module">
   import { BattleStageBG, ARENAS } from './battle_assets/stage_bg/battle-stage-bg.js';

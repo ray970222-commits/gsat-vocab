@@ -1,0 +1,10 @@
+node_modules/
+# 角色匯入的暫存大圖，只留資料夾本身
+asset-pipeline/incoming/*
+asset-pipeline/processing/*
+asset-pipeline/done/*
+asset-pipeline/failed/*
+!asset-pipeline/*/.gitkeep
+asset-pipeline/logs/
+asset-pipeline/style_board.png
+asset-pipeline/.lock
