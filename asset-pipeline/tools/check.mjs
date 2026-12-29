@@ -53,7 +53,7 @@ const KEYS = {
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
   final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool dream veil big picks onTimeout onFinish moves hp heal power hit',
-  dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
+  dream: 'only slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
   frameMove: 'name sheet odds hit shot boom stop dash reach slash', timedMove: 'name sheet vfx burn hits dash len reach then wait',
 };
 const SKILLS = new Set([...fs.readFileSync(path.join(ASSETS, 'battle_vfx.js'), 'utf8').matchAll(/^ {4}([a-z_]+): \['#/gm)].map((m) => m[1]));
