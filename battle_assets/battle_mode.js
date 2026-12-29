@@ -939,7 +939,7 @@
       };
     }
     _finalStrike(isTimeout, arena, lf, rf) {
-      const st = this.state, dmg = (isTimeout ? 28 : 22) + (st.rage ? 4 : 0), isFinisher = st.pHp - dmg <= 0;
+      const st = this.state, dmg = st.rage ? (isTimeout ? 42 : 33) : (isTimeout ? 28 : 22), isFinisher = st.pHp - dmg <= 0;
       const pool = ['claw', 'rough', 'sneak'].filter((k) => k !== st.lastBoss);
       const id = isFinisher ? 'finisher' : isTimeout ? 'swords' : pool[Math.floor(Math.random() * pool.length)], mv = FINAL.moves[id];
       st.lastBoss = id; st.lastMove = mv.name; st.pHp = Math.max(0, st.pHp - dmg);
