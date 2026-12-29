@@ -1,0 +1,101 @@
+{
+  "char": "mewtwo",
+  "sheet": "crack",
+  "source": "mewtwo_crack_src.png",
+  "back": {
+    "source": "mewtwo_crack_back.png",
+    "glow": "mewtwo_crack_glow.png",
+    "min": 0,
+    "max": 0.75,
+    "times": 2
+  },
+  "origin": [
+    43,
+    54
+  ],
+  "pad": [
+    0,
+    0,
+    0
+  ],
+  "frames": 28,
+  "cols": 7,
+  "fps": 10,
+  "quality": 72,
+  "alphaQuality": 70,
+  "breath": {
+    "top": 130,
+    "bottom": 255,
+    "lift": 2.2
+  },
+  "bones": [
+    {
+      "path": [
+        [
+          225,
+          235
+        ],
+        [
+          252,
+          190
+        ],
+        [
+          262,
+          145
+        ],
+        [
+          285,
+          145
+        ],
+        [
+          287,
+          190
+        ]
+      ],
+      "amp": 4.5,
+      "reach": 20,
+      "lag": 1.6,
+      "twice": 0.12
+    },
+    {
+      "path": [
+        [
+          138,
+          135
+        ],
+        [
+          118,
+          180
+        ],
+        [
+          103,
+          212
+        ]
+      ],
+      "amp": 2.6,
+      "reach": 20,
+      "lag": 0.8,
+      "phase": 0.5
+    },
+    {
+      "path": [
+        [
+          186,
+          130
+        ],
+        [
+          208,
+          170
+        ],
+        [
+          207,
+          220
+        ]
+      ],
+      "amp": 2.2,
+      "reach": 18,
+      "lag": 0.8,
+      "phase": 3.4
+    }
+  ]
+}
