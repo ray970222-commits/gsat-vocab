@@ -131,3 +131,17 @@
 .bm-dark.on{opacity:1}
 
 .bm-dl{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px}.bm-dl [hidden]{display:none}.bm-dl[hidden]{display:none}
+
+.bm-f-trait{margin-top:4px;color:var(--main);font-weight:700}
+.bm-trait{position:absolute;z-index:31;left:calc(10px + 34% + 6px);top:5px;display:flex;align-items:center;gap:5px;pointer-events:none;color:#fff;font-size:12px;line-height:1}
+.bm-trait[hidden]{display:none}
+.bm-trait b{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:#3a3338;outline:1px solid rgba(255,255,255,.35);filter:grayscale(1) brightness(.6);transition:filter .3s}
+.bm-trait.on b{background:#7a5200;outline-color:#ffd84d;filter:none;box-shadow:0 0 8px rgba(255,216,77,.8)}
+.bm-trait em{font-style:normal;font-weight:800;color:#ffe14d;text-shadow:0 1px 2px #000,0 0 3px #000;white-space:nowrap}
+.bm-pop.heal{color:#7df0a8}.bm-pop.heal .n{font-size:clamp(18px,4.6vw,30px)}
+.bm-banner.aura{color:#ffe14d}.bm-banner.heal{color:#7df0a8}
+.bm-fighter.aura canvas{animation:bm-aura 1.2s ease-out}
+@keyframes bm-aura{0%,100%{filter:none}15%,55%{filter:drop-shadow(0 0 10px #ffd84d) brightness(1.35)}35%{filter:drop-shadow(0 0 4px #ffd84d)}}
+.bm-petals{position:absolute;inset:-10% -8% 0;z-index:3;pointer-events:none}
+.bm-petals i{position:absolute;top:0;width:8px;height:6px;border-radius:80% 10% 80% 30%;background:#ffb3cf;opacity:0;animation:bm-petal 1.3s ease-in forwards}
+@keyframes bm-petal{0%{opacity:0;transform:translate(0,0) rotate(0)}15%{opacity:1}80%{opacity:.9}100%{opacity:0;transform:translate(var(--x),clamp(70px,52cqh,150px)) rotate(260deg)}}
