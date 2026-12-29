@@ -31,12 +31,12 @@
 
 **最終 BOSS**：`idle`、`enter` 登場、`awaken` 半血覺醒、`rage` 覺醒後的待機、`hurt`、`hurt_big` 重傷、`ko`，加上至少兩招攻擊，其中一招當大招。`hurt_big` 可以跟 `hurt` 共用、`rage` 可以跟 `idle` 共用（用 `alias`）。
 
-**第一關小 BOSS**（`"role": "first"`，每場跟超夢平均輪替）：`idle`、`enter` 登場、`hurt`、`ko`，加上至少兩招攻擊，其中一招當大招。不用畫 `rage` 和 `hurt_big`。用到下面的機制時再加：
+**第一關小 BOSS**（`"role": "mid"`，每場跟超夢平均輪替）：`idle`、`enter` 登場、`hurt`、`ko`，加上至少兩招攻擊，其中一招當大招。不用畫 `rage` 和 `hurt_big`。用到下面的機制時再加：
 
 - 打瞌睡：`sleep` 從站著到睡著，`nap` 睡著時重複播的 2 格。兩個可以用同一張圖，用 `order` 分別挑格子（見下面的範例），不用另外畫。
 - 滿血噴水：`awaken` 洩壓換氣，最後一格接回 `idle`。
 
-`opener` 是超夢專用，不能用；要做第一關的 BOSS 一律寫 `first`。
+`opener` 是超夢專用，不能用；要做第一關的 BOSS 一律寫 `mid`。
 
 ## spec.json
 
@@ -45,7 +45,7 @@
 ```jsonc
 {
   "id": "gengar",                               // 跟資料夾名稱一樣
-  "role": "final",                              // player 玩家角色，first 第一關小 BOSS，final 最終 BOSS
+  "role": "final",                              // player 玩家角色，mid 第一關小 BOSS，final 最終 BOSS
   "name": { "zh": "耿鬼", "ja": "ゲンガー" },     // 日文要用寶可夢官方名稱；不確定就只寫 zh
   "forms": [                                     // 玩家角色會進化就寫兩個；BOSS 只有一個
     {
@@ -89,18 +89,18 @@
 
 ### 第一關小 BOSS 的寫法
 
-整份結構跟上面一樣，`role` 寫 `first`，再加 `mechanic`。數值跟超夢比（超夢血量 130、答錯 22、時間到 26），寫倍率；`[答錯, 時間到]` 可以分開寫。
+整份結構跟上面一樣，`role` 寫 `mid`，再加 `mechanic`。數值跟超夢比（超夢血量 130、答錯 22、時間到 26），寫倍率；`[答錯, 時間到]` 可以分開寫。
 
 ```jsonc
 // 卡比獸：打瞌睡
-"role": "first",
+"role": "mid",
 "mechanic": { "type": "nap", "hpRate": 1.15, "hitRate": [0.82, 0.92], "at": 0.5, "heal": 0.15, "bonus": 1.35 },
 // forms[0].sheets 裡，同一張 sleep 圖切成兩個動作
 { "name": "sleep", "image": "sheets/sleep.jpg", "grid": [3, 3], "order": [0, 1, 2, 3, 4, 5, 6] },
 { "name": "nap", "image": "sheets/sleep.jpg", "grid": [3, 3], "order": [5, 6], "dur": [900, 900] }
 
 // 吼吼鯨：滿血噴水。hitRate 是血量一半以上，ventRate 是洩壓之後
-"role": "first",
+"role": "mid",
 "mechanic": { "type": "vent", "hpRate": 1.12, "hitRate": [1.14, 1.15], "ventRate": [0.77, 0.85] }
 ```
 
@@ -108,6 +108,8 @@
 - `vent`：血量降到一半以下時播 `awaken`，之後反擊變弱。
 - 兩個機制都在半血觸發，不能一起用。
 - 建議 `.png`。`.jpg` 可以用，但綠幕邊緣會有雜色，去背較難乾淨。
+
+- 沒寫 `mechanic` 也可以，把效果和倍率寫清楚在 `traits`，匯入時會照著填；打瞌睡的整張圖寫成 `awaken` 也收，匯入時會自己拆成 `sleep` 和 `nap`。
 
 ## INSTRUCTIONS.md
 

@@ -31,7 +31,7 @@ export function validate(id, box = 'incoming') {
   if (spec.id !== id) bad.push(`spec.json 的 id「${spec.id}」要跟資料夾名稱「${id}」一樣`);
   if ([...LOCK.ids, ...LOCK.sheets].includes(id)) bad.push(`「${id}」是現有角色，不能匯入覆蓋`);
   if (fs.existsSync(path.join(REPO, `battle_assets/characters/${id}.js`))) bad.push(`「${id}」已經在網站裡了`);
-  if (!['player', 'first', 'final'].includes(spec.role)) bad.push(`spec.json 的 role「${spec.role}」不對，只能寫 player、first、final`);
+  if (!['player', 'mid', 'final'].includes(spec.role)) bad.push(`spec.json 的 role「${spec.role}」不對，只能寫 player、mid、final`);
   if (!fs.existsSync(path.join(dir, 'INSTRUCTIONS.md'))) bad.push('少了 INSTRUCTIONS.md');
   const imgs = new Set(); (function walk(v) { if (typeof v === 'string') { if (/\.(png|webp|jpe?g)$/i.test(v)) imgs.add(v); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); })(spec);
   if (!imgs.size) bad.push('spec.json 沒有列出任何圖片');
@@ -76,7 +76,7 @@ export function start(id) {
   }
   // 第一關小 BOSS 的引擎還沒合併進 main 時，改從那條分支開
   const role = JSON.parse(fs.readFileSync(path.join(dirOf(id), 'spec.json'), 'utf8').replace(/^\uFEFF/, '')).role, reg = tryGit(REPO, 'show', 'origin/main:battle_assets/characters/_registry.js') || '';
-  if (role === 'first' && !reg.includes("c.role === 'first'")) {
+  if (role === 'mid' && !reg.includes("c.role === 'mid'")) {
     for (const [repo, name] of repos()) { if (tryGit(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${FIRST}`) === null) throw Error(`${name} 沒有 ${FIRST} 分支，第一關小 BOSS 還不能匯入`); from[repo] = FIRST; }
     notes.push(`main 還沒有第一關小 BOSS 的引擎，這次從 ${FIRST} 開分支`);
   }
