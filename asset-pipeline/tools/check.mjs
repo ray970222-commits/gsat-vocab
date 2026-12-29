@@ -52,9 +52,10 @@ const KEYS = {
   move: 'name sheet tall vfx cast hit shock stop dash len reach burn shot boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
-  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool dream veil big picks onTimeout onFinish moves hp heal power hit',
+  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade big picks onTimeout onFinish moves hp heal power hit',
   dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
-  frameMove: 'name sheet odds hit shot boom stop dash reach slash', timedMove: 'name sheet vfx burn hits dash len reach then wait',
+  recoil: 'base evolved text', evade: 'odds text', slowText: 'tag line slow',
+  frameMove: 'name sheet odds hit shot boom stop dash reach slash jolt', jolt: 'line screen wake wakeSub', timedMove: 'name sheet vfx burn hits dash len reach then wait',
 };
 const SKILLS = new Set([...fs.readFileSync(path.join(ASSETS, 'battle_vfx.js'), 'utf8').matchAll(/^ {4}([a-z_]+): \['#/gm)].map((m) => m[1]));
 const FINAL_SHEETS = ['idle', 'rage', 'enter', 'awaken', 'hurt', 'hurt_big', 'ko'], PLAYER_SHEETS = ['idle', 'hurt', 'ko'];
@@ -91,9 +92,12 @@ await step('角色設定', () => {
       for (const s of FINAL_SHEETS) sheet(c.char, s, w);
       if (c.style !== 'frames') bad.push(`${w} 的 style 要寫 frames`);
       if (!c.moves?.[c.big]) bad.push(`${w}.big 要指定一個招式`);
-      for (const [k, mv] of Object.entries(c.moves || {})) { const b = `${w}.${k}`; keys(mv, ['frameMove'], b); shoot(c.char, mv, b); skill(mv.slash, b); if (mv.odds?.length !== 2) bad.push(`${b}.odds 要有兩個數字`); if (!mv.shot && !mv.dash) bad.push(`${b} 要有 shot（遠程）或 dash（近身）`); }
+      for (const [k, mv] of Object.entries(c.moves || {})) { const b = `${w}.${k}`; keys(mv, ['frameMove'], b); shoot(c.char, mv, b); skill(mv.slash, b); if (mv.jolt) { keys(mv.jolt, ['jolt'], `${b}.jolt`); for (const t of KEYS.jolt.split(' ')) if (!mv.jolt[t]) bad.push(`${b}.jolt 少了 ${t}`); } if (mv.odds?.length !== 2) bad.push(`${b}.odds 要有兩個數字`); if (!mv.shot && !mv.dash) bad.push(`${b} 要有 shot（遠程）或 dash（近身）`); }
       if (Object.keys(c.moves || {}).length < 2) bad.push(`${w} 至少要兩招，不然會一直重複`);
       if (c.dream) { keys(c.dream, ['dream'], `${w}.dream`); keys(c.dream.text, ['dreamText'], `${w}.dream.text`); }
+      for (const k of ['recoil', 'evade']) if (c[k]) { keys(c[k], [k], `${w}.${k}`); keys(c[k].text, ['slowText'], `${w}.${k}.text`); for (const t of KEYS.slowText.split(' ')) if (!c[k].text?.[t]) bad.push(`${w}.${k}.text 少了 ${t}`); }
+      if (c.recoil && !(c.recoil.base > 0 && c.recoil.evolved > 0)) bad.push(`${w}.recoil 的 base、evolved 要大於 0`);
+      if (c.evade && !(c.evade.odds > 0 && c.evade.odds < 1)) bad.push(`${w}.evade.odds 要在 0 和 1 之間`);
       if (c.veil) { keys(c.veil, ['veil'], `${w}.veil`); keys(c.veil.text, ['veilText'], `${w}.veil.text`); sheet(c.char, c.veil.sheet, `${w}.veil`); }
       frame(manifest[c.char]?.awaken, c.burst, `${w}.burst`); frame(manifest[c.char]?.ko, c.koCool, `${w}.koCool`);
       if (!c.awaken) bad.push(`${w} 沒寫 awaken（半血時的提示）`);
