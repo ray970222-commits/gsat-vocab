@@ -53,6 +53,8 @@ const KEYS = {
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
   final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade big picks onTimeout onFinish moves hp heal power hit',
+  first: 'hpRate hitRate breath blend canvas tag awaken burst nap vent big moves hp hit calm',
+  nap: 'at heal bonus healAt text', napText: 'name sleep hint wakeTag wake up', vent: 'hitRate',
   dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
   recoil: 'base evolved text', evade: 'odds text', slowText: 'tag line slow',
   frameMove: 'name sheet odds hit shot boom stop dash reach slash jolt', jolt: 'line screen wake wakeSub', timedMove: 'name sheet vfx burn hits dash len reach then wait',
@@ -67,10 +69,10 @@ const skill = (v, where) => { if (v && !SKILLS.has(v)) bad.push(`${where}：沒�
 const shoot = (c, mv, w) => { const m = sheet(c, mv.sheet, w); frame(m, mv.hit, w); frame(m, mv.shock, w); frame(m, mv.cast?.[0], w); if (mv.shot) { sheet(c, mv.shot[0], w); frame(m, mv.shot[1], w); frame(m, mv.shot[2], w); if (!manifest[c]?.[mv.shot[0]]?.at) bad.push(`${w}：飛行物 ${mv.shot[0]} 少了 at，spec 的 type 要寫 shot`); } if (mv.boom) sheet(c, mv.boom, w); if (m?.dur) { const ms = m.dur.reduce((a, b) => a + b, 0); if (ms < 700) bad.push(`${w} 整個動作只有 ${ms} 毫秒，太快了（現有角色約 850～1500）`); if (m.frames < 8) warn.push(`${w} 只有 ${m.frames} 格，會比現有角色（9～36 格）卡，建議重畫成 9 格`); } };
 
 await step('角色設定', () => {
-  if (all.filter((c) => c.role === 'opener').length !== 1) bad.push('第一隻 BOSS（opener）只能有一隻，要換人得先問使用者');
+  if (all.filter((c) => c.role === 'opener').length !== 1) bad.push('opener 是超夢專用，只能有一隻。第一關小 BOSS 要寫 first');
   const ids = [...all.map((c) => c.id), ...all.flatMap((c) => Object.keys(c.forms || {}).filter((f) => f !== c.id)), ...all.filter((c) => c.char && c.char !== c.id).map((c) => c.char)];
   for (const id of new Set(ids)) if (ids.indexOf(id) !== ids.lastIndexOf(id)) bad.push(`代號「${id}」重複`);
-  for (const role of ['player', 'final']) { const o = all.filter((c) => c.role === role).map((c) => c.order); if (new Set(o).size !== o.length || o.some((x) => !Number.isInteger(x))) bad.push(`${role} 的 order 重複或沒寫`); }
+  for (const role of ['player', 'first', 'final']) { const o = all.filter((c) => c.role === role).map((c) => c.order); if (new Set(o).size !== o.length || o.some((x) => !Number.isInteger(x))) bad.push(`${role} 的 order 重複或沒寫`); }
   if (all.filter((c) => c.default).length !== 1) bad.push('預設角色只能有一隻');
   for (const c of fresh) {
     const w = c.id;
@@ -102,13 +104,25 @@ await step('角色設定', () => {
       if (c.veil) { keys(c.veil, ['veil'], `${w}.veil`); keys(c.veil.text, ['veilText'], `${w}.veil.text`); sheet(c.char, c.veil.sheet, `${w}.veil`); }
       frame(manifest[c.char]?.awaken, c.burst, `${w}.burst`); frame(manifest[c.char]?.ko, c.koCool, `${w}.koCool`);
       if (!c.awaken) bad.push(`${w} 沒寫 awaken（半血時的提示）`);
+    } else if (c.role === 'first') {
+      keys(c, ['common', 'first'], w); if (!c.char) { bad.push(`${w} 沒寫 char`); continue; }
+      for (const s of ['idle', 'enter', 'hurt', 'ko', ...(c.nap ? ['sleep', 'nap'] : []), ...(c.vent ? ['awaken'] : [])]) sheet(c.char, s, w);
+      if (c.style !== 'frames') bad.push(`${w} 的 style 要寫 frames`);
+      if (!c.moves?.[c.big]) bad.push(`${w}.big 要指定一個招式`);
+      if (Object.keys(c.moves || {}).length < 2) bad.push(`${w} 至少要兩招，不然會一直重複`);
+      for (const [k, mv] of Object.entries(c.moves || {})) { const b = `${w}.${k}`; keys(mv, ['frameMove'], b); shoot(c.char, mv, b); skill(mv.slash, b); if (mv.jolt) { keys(mv.jolt, ['jolt'], `${b}.jolt`); for (const t of KEYS.jolt.split(' ')) if (!mv.jolt[t]) bad.push(`${b}.jolt 少了 ${t}`); } if (mv.odds?.length !== 2) bad.push(`${b}.odds 要有兩個數字`); if (!mv.shot && !mv.dash) bad.push(`${b} 要有 shot（遠程）或 dash（近身）`); }
+      for (const [k, v] of [['hitRate', c.hitRate], ['vent.hitRate', c.vent?.hitRate]]) if (v !== undefined && ![v].flat().every((x) => x > 0)) bad.push(`${w}.${k} 要寫倍率，或 [答錯, 時間到] 兩個倍率`);
+      if (c.hp > 170) warn.push(`${w} 的血量 ${c.hp} 比超夢（130）高很多，第一關會拖太久`);
+      if (c.nap) { const N = c.nap; keys(N, ['nap'], `${w}.nap`); keys(N.text, ['napText'], `${w}.nap.text`); for (const t of KEYS.napText.split(' ')) if (!N.text?.[t]) bad.push(`${w}.nap.text 少了 ${t}`); if (!(N.at > 0 && N.at < 1 && N.heal > 0 && N.heal < 0.5 && N.bonus >= 1)) bad.push(`${w}.nap 的 at、heal 要是 0～1 的比例，bonus 要是 1 以上的倍率`); frame(manifest[c.char]?.sleep, N.healAt, `${w}.nap.healAt`); }
+      if (c.vent) { keys(c.vent, ['vent'], `${w}.vent`); if (!c.vent.hitRate) bad.push(`${w}.vent 少了 hitRate`); if (!c.awaken) bad.push(`${w} 沒寫 awaken（半血時的提示）`); frame(manifest[c.char]?.awaken, c.burst, `${w}.burst`); }
+      if (c.nap && c.vent) bad.push(`${w} 的 nap 和 vent 不能一起用，兩個都在半血觸發`);
     } else bad.push(`${w} 的 role「${c.role}」不能自動匯入`);
   }
   return `現有 ${all.length - fresh.length} 隻、新增 ${fresh.length} 隻${fresh.length ? '（' + fresh.map((c) => c.id).join('、') + '）' : ''}`;
 });
 
 await step('新角色有日文名稱和提示', () => {
-  const TEXT = new Set(['name', 'short', 'hint', 'line', 'tag', 'moves', 'trait', 'awaken', 'gain', 'screen', 'wake', 'wakeSub', 'bite', 'biteLine', 'slow', 'blocked', 'blockedSub', 'broken', 'brokenBoost', 'guard', 'guardLine', 'ready', 'on', 'off']);
+  const TEXT = new Set(['name', 'short', 'hint', 'line', 'tag', 'moves', 'trait', 'awaken', 'gain', 'screen', 'wake', 'wakeSub', 'bite', 'biteLine', 'slow', 'blocked', 'blockedSub', 'broken', 'brokenBoost', 'guard', 'guardLine', 'ready', 'on', 'off', 'sleep', 'wakeTag', 'up']);
   const ja = registry('ja').list;
   const walk = (a, b, w) => { for (const [k, v] of Object.entries(a || {})) { if (k === 'lang') continue; if (typeof v === 'string') { if (TEXT.has(k) && /[\u4e00-\u9fff]/.test(v) && v === b?.[k]) bad.push(`${w}.${k} 還是中文：${v}`); } else if (Array.isArray(v)) { if (k === 'tag' && String(v) === String(b?.[k])) bad.push(`${w}.${k} 還是中文`); } else if (v && typeof v === 'object') walk(v, b?.[k], `${w}.${k}`); } };
   for (const c of fresh) { const j = ja.find((x) => x.id === c.id); if (j?.lang !== 'ja') bad.push(`${c.id} 沒寫 ja`); else walk(c, j, c.id); }
@@ -144,11 +158,12 @@ if (fresh.length) await step('新角色試打（中文和日文各打一輪）',
   const rep = (x, n) => Array(n).fill(x);
   const S = { win: rep('crit', 30), slow: [...rep('light', 12), ...rep('med', 30)], lose: rep('miss', 9), late: rep('timeout', 9), bossLose: [...rep('crit', 8), 'miss', 'med', ...rep('miss', 9)], bossLate: [...rep('crit', 8), 'timeout', 'med', ...rep('timeout', 8)], rage: [...rep('crit', 11), ...rep('miss', 9)], brink: [...rep('crit', 3), ...rep('miss', 6), 'med', 'light', 'med', 'med', ...rep('miss', 2), 'med', 'crit', ...rep('miss', 9)] };
   for (const c of fresh) {
-    const seen = new Set(); let n = 0;
-    const pairs = c.role === 'player' ? all.filter((b) => b.role === 'final').map((b) => [c.id, b.id]) : [...new Set([...OLD_FIGHTERS, ...fresh.filter((x) => x.role === 'player').map((x) => x.id)])].map((f) => [f, c.id]);
-    for (const [fighter, boss] of pairs) for (const lang of ['zh', 'ja']) for (const [name, steps] of Object.entries(S)) for (const seed of c.role === 'final' && /Lose|rage/.test(name) ? [1, 2, 3, 4] : [1]) {
-      const w = `${fighter} 對 ${boss}（${name}、${lang}）`; n++;
-      const { log, end } = await battle(ASSETS, { fighter, boss, steps, lang, seed, gap: 2600 });
+    const seen = new Set(), lead = c.role === 'first'; let n = 0;
+    const plays = lead ? { ...S, nap: [...rep('crit', 3), 'miss', ...rep('crit', 20)], napLate: [...rep('crit', 3), 'timeout', ...rep('med', 30)], napSlow: [...rep('med', 4), ...rep('light', 3), ...rep('crit', 20)], half: [...rep('crit', 3), ...rep('miss', 9)] } : S;
+    const pairs = c.role === 'player' ? [...all.filter((b) => b.role === 'final').map((b) => [c.id, b.id]), ...all.filter((b) => b.role === 'first').map((b) => [c.id, 'mimikyu', b.id])] : [...new Set([...OLD_FIGHTERS, ...fresh.filter((x) => x.role === 'player').map((x) => x.id)])].map((f) => (lead ? [f, 'mimikyu', c.id] : [f, c.id]));
+    for (const [fighter, boss, first] of pairs) for (const lang of ['zh', 'ja']) for (const [name, steps] of Object.entries(plays)) for (const seed of c.role !== 'player' && /[Ll]ose|rage|nap|half/.test(name) ? [1, 2, 3, 4] : [1]) {
+      const w = `${fighter} 對 ${first ? first + '、' : ''}${boss}（${name}、${lang}）`; n++;
+      const { log, end } = await battle(ASSETS, { fighter, boss, first, steps, lang, seed, gap: 2600 });
       const junk = log.find((l) => / (html|text|insert|aria-label)=/.test(l) && /undefined|NaN|\[object|\{n\}/.test(l)) || log.find((l) => /(draw|style).*NaN/.test(l));
       if (junk) bad.push(`${w} 畫面出現壞掉的內容：${junk.slice(0, 200)}`);
       if (!end.ended) bad.push(`${w} 打完 ${end.questions} 題還沒分出勝負`);

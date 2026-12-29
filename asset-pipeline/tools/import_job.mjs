@@ -31,6 +31,7 @@ export function validate(id, box = 'incoming') {
   if (spec.id !== id) bad.push(`spec.json 的 id「${spec.id}」要跟資料夾名稱「${id}」一樣`);
   if ([...LOCK.ids, ...LOCK.sheets].includes(id)) bad.push(`「${id}」是現有角色，不能匯入覆蓋`);
   if (fs.existsSync(path.join(REPO, `battle_assets/characters/${id}.js`))) bad.push(`「${id}」已經在網站裡了`);
+  if (!['player', 'first', 'final'].includes(spec.role)) bad.push(`spec.json 的 role「${spec.role}」不對，只能寫 player、first、final`);
   if (!fs.existsSync(path.join(dir, 'INSTRUCTIONS.md'))) bad.push('少了 INSTRUCTIONS.md');
   const imgs = new Set(); (function walk(v) { if (typeof v === 'string') { if (/\.(png|webp|jpe?g)$/i.test(v)) imgs.add(v); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); })(spec);
   if (!imgs.size) bad.push('spec.json 沒有列出任何圖片');
@@ -55,6 +56,7 @@ export function strangers(id) {
 }
 
 const move = (id, box) => { let to = dirOf(id, box); if (fs.existsSync(to)) to += '_' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 13); fs.renameSync(dirOf(id), to); return to; };
+const FIRST = 'feat/first-boss';
 const PIPE_FILE = 'asset-pipeline/CLAUDE_IMPORT_GUIDE.md';
 
 export function start(id) {
@@ -71,6 +73,12 @@ export function start(id) {
   if (tryGit(REPO, 'cat-file', '-e', `origin/main:${PIPE_FILE}`) === null) { // 模組化還沒上線時，main 沒有這套工具，改從重構分支開
     for (const [repo] of repos()) from[repo] = 'refactor/modular-characters';
     notes.push('main 還沒有模組化的程式，這次從 refactor/modular-characters 開分支');
+  }
+  // 第一關小 BOSS 的引擎還沒合併進 main 時，改從那條分支開
+  const role = JSON.parse(fs.readFileSync(path.join(dirOf(id), 'spec.json'), 'utf8').replace(/^\uFEFF/, '')).role, reg = tryGit(REPO, 'show', 'origin/main:battle_assets/characters/_registry.js') || '';
+  if (role === 'first' && !reg.includes("c.role === 'first'")) {
+    for (const [repo, name] of repos()) { if (tryGit(repo, 'rev-parse', '--verify', '--quiet', `refs/heads/${FIRST}`) === null) throw Error(`${name} 沒有 ${FIRST} 分支，第一關小 BOSS 還不能匯入`); from[repo] = FIRST; }
+    notes.push(`main 還沒有第一關小 BOSS 的引擎，這次從 ${FIRST} 開分支`);
   }
   for (const [repo] of repos()) { st.back[repo] = tryGit(repo, 'symbolic-ref', '--short', 'HEAD') || git(repo, 'rev-parse', 'HEAD'); st.base[repo] = git(repo, 'rev-parse', from[repo]); }
   fs.writeFileSync(path.join(dirOf(id), STATE), JSON.stringify(st, null, 1));

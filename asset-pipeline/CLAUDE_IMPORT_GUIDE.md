@@ -27,7 +27,7 @@
 如果需要引擎沒有的機制（見下面「引擎做得到的特性」），現在就走失敗流程，寫清楚缺什麼。不要用相近的效果偷偷代替。
 
 ### 2. 開分支
-`npm run job -- start <id>`：兩個網站都從 main 開 `feat/add-<id>`。失敗就停下來，不要硬切。
+`npm run job -- start <id>`：兩個網站都從 main 開 `feat/add-<id>`（`role` 是 `first`、而 main 還沒有小 BOSS 引擎時，會自動改從 `feat/first-boss` 開）。失敗就停下來，不要硬切。
 
 ### 3. 切圖、去背、對齊
 `npm run cut -- asset-pipeline/processing/<id>`，只重做一張加 `--only <動作>`。
@@ -75,7 +75,26 @@
 小瑕疵（一兩個像素的毛邊、輕微大小差）可以過，但要寫進報告的「請確認」。拿不準算小瑕疵還是嚴重問題時，當成嚴重問題。
 
 ### 4. 寫角色檔
-新增 `battle_assets/characters/<id>.js`，只新增這一個檔。玩家照 `eevee.js` 或 `pikachu.js`，最終 BOSS 照 `darkrai.js`（`style: 'frames'`）。
+新增 `battle_assets/characters/<id>.js`，只新增這一個檔。玩家照 `eevee.js` 或 `pikachu.js`，最終 BOSS 照 `darkrai.js`（`style: 'frames'`）。第一關小 BOSS 的 `role` 寫 `first`，招式寫法也照 `darkrai.js`，其他照這個：
+
+```js
+BattleCharacters.add({
+  id: 'snorlax', role: 'first', order: 1, char: 'snorlax', name: '卡比獸',
+  hpRate: 1.15, hitRate: [0.82, 0.92],           // 跟超夢比（130、22／26）。陣列是 [答錯, 時間到]
+  tag: ['貪睡', '熟睡中'],                         // 血條下的小字：[平常, 睡著或洩壓後]，可以不寫
+  style: 'frames', big: 'beam', moves: { /* 至少兩招；odds 是 [前半段, 半血後] */ },
+  // spec 的 mechanic.type 是 nap：healAt 是 sleep 圖第幾格把血加上去
+  nap: { at: 0.5, heal: 0.15, bonus: 1.35, healAt: 5, text: {
+    name: '打瞌睡', sleep: '卡比獸睡著了！體力回復！', hint: '💤 快速答對：傷害 +35%', wakeTag: '破眠一擊！', wake: '趁牠睡著，狠狠打醒！', up: '卡比獸醒過來了！' } },
+  // type 是 vent：hitRate 填 spec 的 ventRate，burst 是 awaken 圖第幾格噴氣
+  // vent: { hitRate: [0.77, 0.85] }, awaken: '吼吼鯨洩掉水壓！反擊變弱了！', burst: 3,
+  ja: { /* name、tag、awaken、moves、nap.text 都要翻 */ },
+});
+```
+
+- 小 BOSS 不能寫 `veil`、`dream`、`recoil`、`evade`、`rageRate`、`glow`。`nap` 和 `vent` 只能選一個。
+- 血量、扣血一定要用 `hpRate`、`hitRate`，算出來的數字寫進報告。
+- 浮在空中的角色（例如吼吼鯨），待機圖最低點仍然對齊腳底基準線，要浮高一點用 `offset`，檢查允許的範圍是 345～384。
 
 - 數值**只能寫倍率或比例**：玩家傷害用 `power`（1＝跟皮卡丘、伊布一樣，超級噴火龍 X 是 1.35），BOSS 用 `hpRate`、`hitRate`、`rageRate`，回血和追加傷害用最大血量的比例。基準在 `_registry.js`，不要寫死血量或傷害。`spec` 沒說就用 1。
 - `order` 接在同類角色最大的號碼後面。不要加 `default`。
@@ -86,7 +105,7 @@
 - 特效不要太浮誇，不能完全蓋住被打的角色。
 - 選角卡的 `trait` 要跟實際數值一致。
 
-引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強。
+引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強；第一關小 BOSS 的 `nap` 打瞌睡、`vent` 半血後變弱。
 
 ### 5. 日文
 角色檔最後加 `ja: { ... }`，結構跟中文一樣，只寫要翻的欄位：角色名、招式名、`hint`、特性、選角卡、覺醒台詞、狀態標籤、`dream.text`、`veil.text`、進化台詞，以及 `lang` 以外所有會顯示的中文。
