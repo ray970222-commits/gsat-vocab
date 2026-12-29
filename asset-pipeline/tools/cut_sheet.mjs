@@ -119,6 +119,7 @@ async function readFrames(dir, s, note) {
       for (let y = 0; y < h; y++) data.copy(d, y * w * 4, ((y + y0) * W + x0) * 4, ((y + y0) * W + x1) * 4);
       if (bg.mode === 'chroma') chroma(d, w, h, bg.key, s.clip, s.glow); else if (bg.mode === 'white') white(d, w, h, s.tolerance, (s.holes || []).filter((q) => q[0] === k).map((q) => q.slice(1)));
       for (const [q, x, y, X, Y] of s.erase || []) if (q === k) for (let v = Math.round(y * h); v < Y * h; v++) for (let u = Math.round(x * w); u < X * w; u++) d[(v * w + u) * 4 + 3] = 0; // 隔壁格光暈漏過來的地方
+      for (const [q, part] of s.fadeLeft || []) if (q === k) for (let v = 0; v < h; v++) for (let u = 0; u < part * w; u++) { const t = u / (part * w); d[(v * w + u) * 4 + 3] *= t * t * (3 - 2 * t); } // 光束頂到左邊格線：慢慢變淡，不留一刀切邊
       dust(d, w, h, s.dust ?? Math.round(w * h * 0.00012));
       frames.push({ d, w, h, ...measure(d, w, h) });
     }
