@@ -52,9 +52,10 @@ const KEYS = {
   move: 'name sheet tall vfx cast hit shock stop dash len reach burn shot boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
-  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool dream veil big picks onTimeout onFinish moves hp heal power hit',
-  dream: 'only slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
-  frameMove: 'name sheet odds hit shot boom stop dash reach slash', timedMove: 'name sheet vfx burn hits dash len reach then wait',
+  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade big picks onTimeout onFinish moves hp heal power hit',
+  dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
+  recoil: 'base evolved text', evade: 'odds text', slowText: 'tag line slow',
+  frameMove: 'name sheet odds hit shot boom stop dash reach slash drop dropLine', timedMove: 'name sheet vfx burn hits dash len reach then wait',
 };
 const SKILLS = new Set([...fs.readFileSync(path.join(ASSETS, 'battle_vfx.js'), 'utf8').matchAll(/^ {4}([a-z_]+): \['#/gm)].map((m) => m[1]));
 const FINAL_SHEETS = ['idle', 'rage', 'enter', 'awaken', 'hurt', 'hurt_big', 'ko'], PLAYER_SHEETS = ['idle', 'hurt', 'ko'];
@@ -91,9 +92,12 @@ await step('角色設定', () => {
       for (const s of FINAL_SHEETS) sheet(c.char, s, w);
       if (c.style !== 'frames') bad.push(`${w} 的 style 要寫 frames`);
       if (!c.moves?.[c.big]) bad.push(`${w}.big 要指定一個招式`);
-      for (const [k, mv] of Object.entries(c.moves || {})) { const b = `${w}.${k}`; keys(mv, ['frameMove'], b); shoot(c.char, mv, b); skill(mv.slash, b); if (mv.odds?.length !== 2) bad.push(`${b}.odds 要有兩個數字`); if (!mv.shot && !mv.dash) bad.push(`${b} 要有 shot（遠程）或 dash（近身）`); }
+      for (const [k, mv] of Object.entries(c.moves || {})) { const b = `${w}.${k}`; keys(mv, ['frameMove'], b); shoot(c.char, mv, b); skill(mv.slash, b); if (mv.drop && !mv.dropLine) bad.push(`${b} 有 drop 但沒寫 dropLine`); if (mv.odds?.length !== 2) bad.push(`${b}.odds 要有兩個數字`); if (!mv.shot && !mv.dash) bad.push(`${b} 要有 shot（遠程）或 dash（近身）`); }
       if (Object.keys(c.moves || {}).length < 2) bad.push(`${w} 至少要兩招，不然會一直重複`);
       if (c.dream) { keys(c.dream, ['dream'], `${w}.dream`); keys(c.dream.text, ['dreamText'], `${w}.dream.text`); }
+      for (const k of ['recoil', 'evade']) if (c[k]) { keys(c[k], [k], `${w}.${k}`); keys(c[k].text, ['slowText'], `${w}.${k}.text`); for (const t of KEYS.slowText.split(' ')) if (!c[k].text?.[t]) bad.push(`${w}.${k}.text 少了 ${t}`); }
+      if (c.recoil && !(c.recoil.base > 0 && c.recoil.evolved > 0)) bad.push(`${w}.recoil 的 base、evolved 要大於 0`);
+      if (c.evade && !(c.evade.odds > 0 && c.evade.odds < 1)) bad.push(`${w}.evade.odds 要在 0 和 1 之間`);
       if (c.veil) { keys(c.veil, ['veil'], `${w}.veil`); keys(c.veil.text, ['veilText'], `${w}.veil.text`); sheet(c.char, c.veil.sheet, `${w}.veil`); }
       frame(manifest[c.char]?.awaken, c.burst, `${w}.burst`); frame(manifest[c.char]?.ko, c.koCool, `${w}.koCool`);
       if (!c.awaken) bad.push(`${w} 沒寫 awaken（半血時的提示）`);
@@ -103,7 +107,7 @@ await step('角色設定', () => {
 });
 
 await step('新角色有日文名稱和提示', () => {
-  const TEXT = new Set(['name', 'short', 'hint', 'line', 'tag', 'moves', 'trait', 'awaken', 'gain', 'screen', 'wake', 'wakeSub', 'bite', 'biteLine', 'slow', 'blocked', 'blockedSub', 'broken', 'brokenBoost']);
+  const TEXT = new Set(['name', 'short', 'hint', 'line', 'tag', 'moves', 'trait', 'awaken', 'gain', 'screen', 'wake', 'wakeSub', 'bite', 'biteLine', 'slow', 'blocked', 'blockedSub', 'broken', 'brokenBoost', 'dropLine']);
   const ja = registry('ja').list;
   const walk = (a, b, w) => { for (const [k, v] of Object.entries(a || {})) { if (k === 'lang') continue; if (typeof v === 'string') { if (TEXT.has(k) && /[\u4e00-\u9fff]/.test(v) && v === b?.[k]) bad.push(`${w}.${k} 還是中文：${v}`); } else if (Array.isArray(v)) { if (k === 'tag' && String(v) === String(b?.[k])) bad.push(`${w}.${k} 還是中文`); } else if (v && typeof v === 'object') walk(v, b?.[k], `${w}.${k}`); } };
   for (const c of fresh) { const j = ja.find((x) => x.id === c.id); if (j?.lang !== 'ja') bad.push(`${c.id} 沒寫 ja`); else walk(c, j, c.id); }
