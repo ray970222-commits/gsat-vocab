@@ -378,9 +378,9 @@
   },
   "crack": {
    "file": "v8_webp/mewtwo_crack.webp",
-   "frames": 8,
+   "frames": 10,
    "cols": 4,
-   "rows": 2,
+   "rows": 3,
    "fw": 324,
    "fh": 330,
    "ox": 43,
@@ -388,17 +388,19 @@
    "cell": 384,
    "fps": 18,
    "dur": [
-    210,
-    210,
-    210,
-    210,
-    210,
-    210,
-    210,
-    400
+    380,
+    380,
+    380,
+    380,
+    380,
+    380,
+    380,
+    380,
+    380,
+    650
    ],
    "cyc": 1,
-   "mix": 0.07
+   "mix": 0.25
   },
   "shield": {
    "file": "v8_webp/mewtwo_shield.webp",

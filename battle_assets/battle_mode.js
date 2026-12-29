@@ -257,7 +257,7 @@
       this.loop = loop;
       this.holdLast = holdLast;
       this.onDone = onDone;
-      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : this.charId === 'eevee' || this.charId === 'sylveon' ? 0.035 : 0.16; // 披風皮卡丘的收招已經補過中間格
+      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = moveId === 'barrier' ? 0.05 : this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : this.charId === 'eevee' || this.charId === 'sylveon' ? 0.035 : 0.16; // 披風皮卡丘的收招已經補過中間格
       loadSheet(this.charId, moveId);
     }
     step(dt) {
@@ -311,6 +311,11 @@
         ctx.save(); ctx.translate(mid, foot); ctx.scale(1 - y * 0.004 * q, 1 + y * 0.011 * q); ctx.translate(-mid, -foot);
         draw(k); ctx.restore();
       } else draw(idx);
+      // 光罩算在這一格裡一起融接，換動作時盾才不會閃斷
+      if (this.shield && !['guard', 'crack', 'barrier', 'ko'].includes(this.moveId)) {
+        const e = loadSheet('mewtwo', 'shield'), o = e?.meta;
+        if (e?.ready) ctx.drawImage(e.img, this.shield === 'cracked' ? o.fw : 0, 0, o.fw, o.fh, o.ox + this.px, o.oy + this.py, o.fw, o.fh);
+      }
       // 換動作的瞬間，把上一個姿勢融接過來，不會硬切
       if (this.mix > 0) {
         const p = this.mix = Math.max(0, this.mix - dt / this.mixT), t = this.tmp.getContext('2d');
@@ -320,10 +325,6 @@
       }
       // 記住沒打光的樣子，給下一次融接用
       const k = this.last.getContext('2d'); k.globalCompositeOperation = 'copy'; k.drawImage(cv, 0, 0);
-      if (this.shield && !['guard', 'crack', 'barrier', 'ko'].includes(this.moveId)) {
-        const e = loadSheet('mewtwo', 'shield'), o = e?.meta;
-        if (e?.ready) ctx.drawImage(e.img, this.shield === 'cracked' ? o.fw : 0, 0, o.fw, o.fh, o.ox + this.px, o.oy + this.py, o.fw, o.fh);
-      }
       shade(cv, ctx, window.battleQuiz?.resolveArenaId());
       this.scorch(ctx, dt);
       this.drawOver(ctx, dt);
