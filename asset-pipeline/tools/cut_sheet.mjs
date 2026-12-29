@@ -102,7 +102,7 @@ export function measure(data, w, h) {
   if (foot < 0) return { empty: !any, solid: false };
   const xs = []; for (let y = Math.max(head, Math.round(foot - (foot - head) * 0.12)); y <= foot; y++) for (let x = 0; x < w; x++) if (solid(x, y)) xs.push(x);
   let rim = 0; for (let x = 0; x < w; x++) rim += solid(x, 0) + solid(x, h - 1); for (let y = 0; y < h; y++) rim += solid(0, y) + solid(w - 1, y);
-  return { empty: false, solid: true, foot, head, left: l, right: r, height: foot - head + 1, footX: median(xs), rim: rim / (2 * (w + h)) };
+  return { empty: false, solid: true, foot, head, left: l, right: r, height: foot - head + 1, footX: median(xs), stance: xs.reduce((a, b) => Math.min(a, b)) / 2 + xs.reduce((a, b) => Math.max(a, b)) / 2, rim: rim / (2 * (w + h)) };
 }
 
 async function readFrames(dir, s, note) {
@@ -145,7 +145,7 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
     const ref = await readFrames(dir, idle, () => {}), stand = ref.filter((f) => f.solid), base = median(stand.map((f) => f.height / f.w));
     if (!(base > 0)) throw Error(`${form.id} 的待機圖量不到身高`);
     const unit = (form.height || 255) / base; // 待機身高對到 form.height，其他動作用同一個比例
-    const homeX = median(stand.map((f) => f.footX / f.w - 0.5)) * unit, [L, T, R, B] = form.bounds || (spec.bigCanvas ? [-36, -100, 496, 396] : [0, 0, 384, 384]);
+    const homeX = median(stand.map((f) => f.stance / f.w - 0.5)) * unit, [L, T, R, B] = form.bounds || (spec.bigCanvas ? [-36, -100, 496, 396] : [0, 0, 384, 384]);
     const out = manifest[form.id] ||= {};
     for (const s of form.sheets) {
       if (!/^[a-z][a-z0-9_]*$/.test(s.name)) throw Error(`動作名稱「${s.name}」只能用小寫英文、數字和底線`);
@@ -171,7 +171,7 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
         l = Math.min(l, X); t = Math.min(t, Y); r = Math.max(r, X); b = Math.max(b, Y);
       }
       if (r < l) throw Error(`${s.name} 去背後什麼都不剩`);
-      if (lost > 40) note(`${s.name} 有 ${lost} 個像素超出畫布被裁掉，請調小 scale 或放大畫布`);
+      if (lost > 40) note(`${s.name} 有 ${lost} 個像素超出畫布被裁掉，一定要修：玩家在 spec 最外層和角色檔都加 bigCanvas: true，BOSS 加 bounds 和 canvas，飛行物調小 scale 或改 place`);
       const fw = r - l + 1, fh = b - t + 1, n = done.length, cols = Math.min(6, n), rows = Math.ceil(n / cols), sheet = Buffer.alloc(cols * fw * rows * fh * 4);
       done.forEach((f, i) => { const ox = (i % cols) * fw, oy = Math.floor(i / cols) * fh; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const X = f.x + x - l, Y = f.y + y - t; if (X < 0 || Y < 0 || X >= fw || Y >= fh) continue; f.d.copy(sheet, ((oy + Y) * cols * fw + ox + X) * 4, (y * f.w + x) * 4, (y * f.w + x) * 4 + 4); } });
       const raw = { raw: { width: cols * fw, height: rows * fh, channels: 4 } }, name = `${form.id}_${s.name}.webp`;
@@ -181,7 +181,7 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
       const dur = s.dur || Array(n).fill(Math.round(1000 / (s.fps || 12)));
       if (dur.length !== n) throw Error(`${s.name} 有 ${n} 格，但 dur 寫了 ${dur.length} 個時間`);
       if (dur.some((v) => !(v > 0))) throw Error(`${s.name} 的 dur 每一格都要大於 0`);
-      out[s.name] = { file: `v8_webp/${name}`, frames: n, cols, rows, fw, fh, ox: l, oy: t, cell: 384, fps: 18, dur, ...(type === 'body' ? { mix: 0.035 } : {}), ...(type === 'shot' ? { at: [Math.round(l + fw / 2), Math.round(t + fh / 2)] } : {}), ...(type === 'boom' ? { front: 0.35 } : {}), ...(s.extra || {}) };
+      out[s.name] = { file: `v8_webp/${name}`, frames: n, cols, rows, fw, fh, ox: l, oy: t, cell: 384, fps: 18, dur, ...(type === 'body' ? { mix: 0.035 } : {}), ...(type === 'shot' ? { at: [Math.round(l + fw / 2), Math.round(t + fh / 2)] } : {}), ...(type === 'boom' ? { front: 0.35 } : {}), ...(lost > 40 ? { clipped: lost } : {}), ...(s.extra || {}) };
       console.log(`  ✓ ${form.id}/${s.name}：${n} 格 ${fw}×${fh}，${(fs.statSync(path.join(assets, 'v8_webp', name)).size / 1024).toFixed(0)} KB`);
     }
   }

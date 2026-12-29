@@ -40,13 +40,35 @@
 - 最後一格本來就是空的要寫 `emptyFinalFrame: true`。
 - BOSS 的光束要伸到玩家面前時，form 加 `"bounds": [-200, -40, 424, 384]`，角色檔同時加 `canvas: [624, 424, 200, 40]`。玩家的招式比身體大很多時，spec 最外層加 `"bigCanvas": true`，角色檔也加 `bigCanvas: true`。
 
-切完**一定要打開 `processing/<id>/preview/` 的每一張圖看**：紅線是腳底基準線。檢查有沒有切到、殘留背景色、身體破洞、大小忽大忽小、腳沒踩在線上、左右晃動。用 `scale`、`offset`（`{"第幾格": [右, 下]}`）、`air`、`order` 修，再切一次。
+**出現「像素超出畫布被裁掉」的提醒一定要修好**，不可以當成小瑕疵：玩家加 `bigCanvas: true`，BOSS 加 `bounds`。沒修好檢查不會過。
 
-**看圖關卡（必做，過了才能進下一步）**：每一張預覽圖都要打開看，修過兩輪還有下面任何一項，就走失敗流程，並在 `error.log` 寫清楚是哪張圖、第幾格、哪裡壞、要怎麼重畫：
+待機圖在引擎裡預設只會顯示第 1 格。要會飄動就寫 `processing/<id>/sway_<型態>.json`，再跑 `npm run sway -- asset-pipeline/processing/<id>/sway_<型態>.json asset-pipeline/processing/<id>/preview`。格式照 `asset-pipeline/sway/darkrai.json`，`source` 填一個還不存在的 png 檔名。骨架只放圍巾、頭髮、尾巴、翅膀、手，不要放臉和腳。重切 idle 之後要重跑。
+
+### 3-1. 同時派多個分身看圖（使用者要求，做得比較快）
+切完圖就在**同一則訊息裡一次開 3～4 個 subagent**，每個負責不同的動作，不要排隊一個一個來：
+
+- 分身 A：`idle`、`hurt`、`ko`（BOSS 再加 `rage`、`enter`、`awaken`）
+- 分身 B：`light`、`med` 和飛行物、爆炸
+- 分身 C：`crit`、`fin`、`evolve`
+- 分身 D：有進化型態時，看進化後的整套動作（圖多的話再拆成兩個）
+
+每個分身都給它：負責的 `preview/` 圖、待機預覽圖（比對長相和大小）、原圖路徑、`job.json`／`spec.json` 裡那幾張的設定，以及下面的「看圖關卡」和「流暢度」兩份清單。請它**只看不改、不下指令**，逐張回報哪一格、什麼問題、建議怎麼調。
+
+**分身在看的同時，你直接做第 4、5 步寫角色檔和日文，不要停下來等。** 全部回報後一次修完，再只重看改過的那幾張。你自己還是要看過每個型態的待機和大招。
+
+流暢度清單：
+- 連起來看順不順，有沒有跳格、忽大忽小、腳滑、重心亂跳
+- 打中那一格跟 `hit` 有沒有對上，飛行物射出和飛到的格數合不合理，出手前有沒有預備、打中後有沒有收招
+- 每格停留時間有沒有太快或太拖。現有角色一招 0.85～1.5 秒，受傷 0.4～0.95 秒，倒地 1.1～1.5 秒；spec 給的 `fps` 算出來比這短就改用 `dur`：預備和收招停久一點，打中前那一格最短
+
+看圖時：紅線是腳底基準線。檢查有沒有切到、殘留背景色、身體破洞、大小忽大忽小、腳沒踩在線上、左右晃動。用 `scale`、`offset`（`{"第幾格": [右, 下]}`）、`air`、`order` 修，再切一次。
+
+**看圖關卡（必做，過了才能進下一步）**：每一張預覽圖都要有人打開看，修過兩輪還有下面任何一項，就走失敗流程，並在 `error.log` 寫清楚是哪張圖、第幾格、哪裡壞、要怎麼重畫：
 
 - 缺圖、缺動作、格數不對、某一格是空的或只有半個身體
 - 嚴重穿模：手腳、尾巴或披風穿過身體，或多出、少了手腳
 - 去背異常：身體破洞、大片背景色殘留、邊緣一圈綠邊或白邊、該有的煙霧或光暈不見
+- 倒地、受傷、落地的格子要用深色底放大看：身體下面和手腳、翅膀縫裡不能留白色或灰色的地面影子。小範圍用 `tools/clean_ground.mjs` 清（寫法見檔案開頭），清不乾淨才算失敗
 - 同一個動作裡，角色長相、顏色、大小或朝向明顯不一致
 - 圖裡有文字、編號、格線，或混進別的角色
 
@@ -58,7 +80,10 @@
 - 數值**只能寫倍率或比例**：玩家傷害用 `power`（1＝跟皮卡丘、伊布一樣，超級噴火龍 X 是 1.35），BOSS 用 `hpRate`、`hitRate`、`rageRate`，回血和追加傷害用最大血量的比例。基準在 `_registry.js`，不要寫死血量或傷害。`spec` 沒說就用 1。
 - `order` 接在同類角色最大的號碼後面。不要加 `default`。
 - `hit`、`shot`、`cast` 都是第幾格，從 0 算，要對到圖上真正打中的那一格。
-- `vfx` 只能用 `battle_vfx.js` 裡 `ENVIRONMENT` 列出的名稱。特效不要太浮誇，不能完全蓋住被打的角色。
+- `vfx` 只能用這些（不用再去翻引擎）：電 `electric_bolt electric_orb volt_rush thunder_storm`；火 `fire_torrent fire_beam fire_spin flame_dive solar_flare solar_orb heat_tackle blue_plasma_fire`；斬擊 `azure_slash`（藍，水和冰也用這個）`emerald_slash shadow_slash`；撞擊 `tackle_puff soft_impact heavy_hit speed_dash`；彈著 `star_pop shadow_pop petal_pop moon_pop ribbon_pop`；其他 `fairy_bloom transform_burst shadow_orb psychic_telekinesis mind_crush`。`burn` 只有 `fire blue bolt shadow`。
+- 可以用的欄位都列在 `tools/check.mjs` 的 `KEYS`，寫錯檢查會告訴你。
+- `endure` 是每隻 BOSS 可以撐住 `times` 次，寫在哪個型態就只有那個型態有。`lastStand` 是剩 1 HP 時的攻擊倍率，沒有加成就不要寫。沒有專用圖時 `marks` 寫 `{ thud: 0, charge: 0, say: 0 }`。
+- 特效不要太浮誇，不能完全蓋住被打的角色。
 - 選角卡的 `trait` 要跟實際數值一致。
 
 引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`rageRate` 半血後變強。
@@ -81,17 +106,11 @@ npm run hash
 
 之後只要再改到 `battle_assets` 的任何檔案，這三個都要重跑。
 
-### 7. 派分身檢查流暢度
-開一個 subagent，給它 `processing/<id>/preview/`、角色檔、`manifest.json` 裡這個角色的 `dur`，請它只看不改，回報：
-- 每個動作連起來看順不順、有沒有跳格、忽大忽小、腳滑、重心亂跳
-- 打中那一格跟 `hit` 有沒有對上，飛行物射出和飛到的格數合不合理，出手前有沒有預備、打中後有沒有收招
-- 每格停留時間有沒有太快或太拖（現有角色一招大約 1～2 秒，待機一輪約 1.5～3 秒）
-- 圖是不是太大（單張不超過 4096，整隻角色建議 6 MB 以內），手機會不會發燙
-
-照結果修正，再跑第 6 步。
+### 7. 收分身的結果
+把 3-1 分身回報的問題一次修完（要重切就只切那幾張），再跑第 6 步，然後 `npm run check -- --quick`。單張圖不超過 4096，整隻角色建議 6 MB 以內。不用再另外開一輪分身。
 
 ### 8. 檢查和完成
-1. `npm run check`，要全部通過。沒過就修；跟現有角色的行為不同，一定是你改到不該改的，還原那部分。
+1. `npm run check -- --quick` 要全部通過（完整檢查 `finish` 會自己跑，不用跑兩次）。沒過就修；跟現有角色的行為不同，一定是你改到不該改的，還原那部分。
 2. 寫 `processing/<id>/REPORT.md`（繁體中文、簡短）：
    - 加了什麼：角色、型態、招式、特性、實際倍率
    - 跟 `spec.json` 不同的地方和原因
