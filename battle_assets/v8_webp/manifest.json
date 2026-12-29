@@ -984,9 +984,9 @@
   },
   "aura": {
    "file": "v8_webp/pikay_aura.webp",
-   "frames": 18,
+   "frames": 19,
    "cols": 6,
-   "rows": 3,
+   "rows": 4,
    "fw": 344,
    "fh": 319,
    "ox": 16,
@@ -1011,7 +1011,8 @@
     70,
     65,
     65,
-    80
+    80,
+    70
    ],
    "mix": 0.03
   }

@@ -253,7 +253,7 @@
       this.loop = loop;
       this.holdLast = holdLast;
       this.onDone = onDone;
-      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = this.shownId === 'aura' && moveId === 'idle' ? 0.14 : this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : this.charId === 'eevee' || this.charId === 'sylveon' ? 0.035 : 0.16; // 披風皮卡丘的收招已經補過中間格
+      const c = this.prev.getContext('2d'); c.globalCompositeOperation = 'copy'; c.drawImage(this.last, 0, 0); this.mix = 1; this.mixT = this.charId === 'pikay' ? (moveId === 'stand' ? 0.08 : moveId === 'hurt' ? 0.01 : 0.03) : this.charId === 'eevee' || this.charId === 'sylveon' ? 0.035 : 0.16; // 披風皮卡丘的收招已經補過中間格
       loadSheet(this.charId, moveId);
     }
     step(dt) {
@@ -901,6 +901,7 @@
       const say = () => this._banner('主角光環發動！皮卡丘撐住了，剩下 1 HP！', 'aura');
       // 只有披風型態播專屬動畫；原版皮卡丘用金光閃爍，不會提前露出披風
       if (this.state.fighter === 'pikay' && loadSheet('pikay', 'aura')?.ready) {
+        if (this.pSprite) this.pSprite.heat = null; // 謎擬Q 的暗影染色不要蓋到金光
         this.pSprite?.play('aura', { loop: false, onFrame: (i) => {
           if (i === 2) { SFX.charge(); this.vfx?.triggerSkill('soft_impact', document.getElementById('bmRightF'), document.getElementById('bmLeftF'), 420); }
           if (i === 6) say();
