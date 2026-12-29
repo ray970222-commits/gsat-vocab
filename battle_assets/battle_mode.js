@@ -718,7 +718,7 @@
     // 玩家倒下。進化後用進化型態自己的倒地圖
     _faint() {
       // 披風皮卡丘：第 4 格肚皮著地，配落地聲和小震動
-      const thud = this.state?.fighter === 'pikay' ? (i) => { if (i === 3) { SFX.thud(); this.vfx?.triggerSkill('soft_impact', document.getElementById('bmRightF'), document.getElementById('bmLeftF'), 420); } } : null;
+      const thud = this.state?.fighter === 'pikay' ? (i) => { if (i === 3) { SFX.thud(); this._thud(); } } : null;
       this.pSprite?.play('ko', { holdLast: true, onFrame: thud });
       // 超夢的念力會先把人舉起再摔下，從往前撲那格接，才不會像落地兩次
       if (thud && this.state.stage !== 2 && this.pSprite) { this.pSprite.frame = 2; this.pSprite.fired = 1; }
@@ -897,13 +897,17 @@
       st.pHp = Math.max(0, was - dmg);
       return { dmg, saved, isFinisher: st.pHp <= 0 };
     }
+    // 落地：只有小震動，不用攻擊特效，才不會像又被打一次
+    _thud() {
+      document.getElementById('bmArena')?.animate?.([{ translate: '0 0' }, { translate: '0 3px' }, { translate: '0 -2px' }, { translate: '0 1px' }, { translate: '0 0' }], { duration: 180 });
+    }
     _aura() {
       const say = () => this._banner('主角光環發動！皮卡丘撐住了，剩下 1 HP！', 'aura');
       // 倒地 → 睜眼發光 → 爬起來爆發
       if (loadSheet('pikay', 'aura')?.ready) {
         if (this.pSprite) this.pSprite.heat = null; // 謎擬Q 的暗影染色不要蓋到金光
         this.pSprite?.play('aura', { loop: false, onFrame: (i) => {
-          if (i === 2) { SFX.thud(); this.vfx?.triggerSkill('soft_impact', document.getElementById('bmRightF'), document.getElementById('bmLeftF'), 420); }
+          if (i === 2) { SFX.thud(); this._thud(); }
           if (i === 5) SFX.charge();
           if (i === 7) say();
         } });
