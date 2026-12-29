@@ -40,7 +40,7 @@
 - 最後一格本來就是空的要寫 `emptyFinalFrame: true`。
 - BOSS 的光束要伸到玩家面前時，form 加 `"bounds": [-200, -40, 424, 384]`，角色檔同時加 `canvas: [624, 424, 200, 40]`。玩家的招式比身體大很多時，spec 最外層加 `"bigCanvas": true`，角色檔也加 `bigCanvas: true`。
 
-**出現「像素超出畫布被裁掉」的提醒一定要修好**，不可以當成小瑕疵：玩家加 `bigCanvas: true`，BOSS 加 `bounds`。沒修好檢查不會過。
+圖裡有隔壁格漏過來的光暈，用 `"erase": [[第幾格（從 0 算，照原圖順序）, 左, 上, 右, 下]]`（0～1 的比例）清掉。**出現「像素超出畫布被裁掉」的提醒一定要修好**，不可以當成小瑕疵：玩家加 `bigCanvas: true`，BOSS 加 `bounds`。沒修好檢查不會過。
 
 待機圖在引擎裡預設只會顯示第 1 格。要會飄動就寫 `processing/<id>/sway_<型態>.json`，再跑 `npm run sway -- asset-pipeline/processing/<id>/sway_<型態>.json asset-pipeline/processing/<id>/preview`。格式照 `asset-pipeline/sway/darkrai.json`，`source` 填一個還不存在的 png 檔名。骨架只放圍巾、頭髮、尾巴、翅膀、手，不要放臉和腳。重切 idle 之後要重跑。
 
@@ -86,7 +86,7 @@
 - 特效不要太浮誇，不能完全蓋住被打的角色。
 - 選角卡的 `trait` 要跟實際數值一致。
 
-引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強。
+引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強。
 
 ### 5. 日文
 角色檔最後加 `ja: { ... }`，結構跟中文一樣，只寫要翻的欄位：角色名、招式名、`hint`、特性、選角卡、覺醒台詞、狀態標籤、`dream.text`、`veil.text`、進化台詞，以及 `lang` 以外所有會顯示的中文。
