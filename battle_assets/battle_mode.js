@@ -11,12 +11,12 @@
   const ASSET_BASE = 'battle_assets/';
   const P_MAX = 100;       // 進化前血量上限
   const P_MAX_MEGA = 120;  // 進化後血量上限
-  // 角色特性：要調整只改這裡
+  // 角色特性：都要進化後才有，要調整只改這裡
   const TRAIT = {
-    dragonPower: 1.2,                                 // 噴火龍：傷害是另外兩隻的幾倍
+    dragonPower: 1.35,                                // 超級噴火龍 X：傷害是另外兩隻進化後的幾倍
     petalHeal: { crit: 0.08, med: 0.05, light: 0.03 }, // 仙子伊布：快、中、慢答對時回復最大血量的比例
-    guards: 1,                                        // 皮卡丘：每隻 BOSS 可以撐住幾次
-    revenge: 1.5,                                     // 皮卡丘：撐住後下一題的傷害倍率
+    guards: 1,                                        // 披風皮卡丘：每隻 BOSS 可以撐住幾次
+    lastStand: 1.5,                                   // 披風皮卡丘：剩 1 HP 時，每次攻擊的傷害倍率
   };
   const M_MAX = 130;
   // 打倒超夢後出場的最終 BOSS。hit＝幾毫秒後打中；dash＝[開始衝, 到玩家面前, 開始退, 回到原位]
@@ -101,9 +101,10 @@
   };
 
   // 噴火龍的傷害直接用伊布／仙子伊布的現行數值換算，之後改基準就會跟著變
-  for (const [me, base] of [['charizard', 'eevee'], ['megax', 'sylveon']]) for (const t of Object.keys(FIGHTERS[me].moves)) FIGHTERS[me].moves[t].dmg = Math.round(FIGHTERS[base].moves[t].dmg * TRAIT.dragonPower);
+  for (const [me, base, k] of [['charizard', 'eevee', 1], ['megax', 'sylveon', TRAIT.dragonPower]]) for (const t of Object.keys(FIGHTERS[me].moves)) FIGHTERS[me].moves[t].dmg = Math.round(FIGHTERS[base].moves[t].dmg * k);
   const maxHp = (st) => (st.megaDone && !st.megaPending ? P_MAX_MEGA : P_MAX);
-  const isPika = (st) => st.fighter === 'pikachu' || st.fighter === 'pikay';
+  const hasAura = (st) => st.fighter === 'pikay';
+  const lastStand = (st) => hasAura(st) && st.pHp === 1;
 
   const ARENA_LABELS = [
     ['volcano', '🌋 火山'],
@@ -393,19 +394,19 @@
             <div class="bm-icon">⚡</div>
             <div><div class="bm-f-title">皮卡丘 <span class="bm-f-tag">3 連擊進化 Y</span></div>
             <div class="bm-f-desc">電光一閃・電球・十萬伏特｜3 連擊變身噴火龍 Y 披風！</div>
-            <div class="bm-f-desc bm-f-trait">特性：主角光環，每隻 BOSS 可撐住 1 次致命傷，下一擊傷害 +50%</div></div>
+            <div class="bm-f-desc bm-f-trait">特性（進化後）：主角光環，每隻 BOSS 可撐住 1 次致命傷，剩 1 HP 時攻擊 +50%</div></div>
           </button>
           <button type="button" class="bm-f-card" role="radio" aria-checked="${this.prefs.fighter === 'charizard'}" data-bm-f="charizard">
             <div class="bm-icon">🔥</div>
             <div><div class="bm-f-title">噴火龍 <span class="bm-f-tag">3 連擊超級進化 X</span></div>
             <div class="bm-f-desc">龍爪・噴射火焰・烈焰旋渦｜3 連擊變身蒼藍超級噴火龍 X！</div>
-            <div class="bm-f-desc bm-f-trait">特性：傷害比其他角色高 20%</div></div>
+            <div class="bm-f-desc bm-f-trait">特性（進化後）：傷害比其他角色高 35%</div></div>
           </button>
           <button type="button" class="bm-f-card" role="radio" aria-checked="${this.prefs.fighter === 'eevee'}" data-bm-f="eevee">
             <div class="bm-icon">🦊</div>
             <div><div class="bm-f-title">伊布 <span class="bm-f-tag">3 連擊進化仙子伊布</span></div>
             <div class="bm-f-desc">撞擊・影子球・高速星星｜3 連擊進化成仙子伊布！</div>
-            <div class="bm-f-desc bm-f-trait">特性：落花回血，進化後每次答對都會回血</div></div>
+            <div class="bm-f-desc bm-f-trait">特性（進化後）：落花回血，每次答對都會回血</div></div>
           </button>
         </div>
         <div class="bm-dl"><button type="button" class="btn" data-bm-dl>檢查對戰素材…</button><span data-bm-dlt role="status"></span></div>
@@ -473,7 +474,7 @@
         pHp: P_MAX, mHp: M_MAX, mMax: M_MAX, combo: 0,
         stage: 1, veil: false, rage: false, lastBoss: '',
         megaDone: false, megaPending: false,
-        guard: TRAIT.guards, revenge: false,
+        guard: TRAIT.guards,
         kind, lastMove: '',
       };
       ensureManifest().then(() => preloadFighter(this.prefs.fighter));
@@ -705,11 +706,11 @@
       this._gem();
       const tr = document.getElementById('bmTrait');
       if (tr) {
-        tr.hidden = !isPika(st);
+        tr.hidden = !hasAura(st);
         if (!tr.hidden) {
           tr.className = 'bm-trait' + (st.guard > 0 ? ' on' : '');
           tr.setAttribute('aria-label', st.guard > 0 ? '主角光環：還能撐住 1 次' : '主角光環：已用完');
-          tr.innerHTML = `<b>⚡</b>${st.revenge ? '<em>下擊 +50%</em>' : ''}`;
+          tr.innerHTML = `<b>⚡</b>${lastStand(st) ? '<em>攻擊 +50%</em>' : ''}`;
         }
       }
     }
@@ -792,8 +793,8 @@
         const baseMv = f.moves[tier];
         // 最終 BOSS 的偽裝會擋下第一擊；答得太慢（最弱那級）打不破，也不扣血
         const veiled = st.stage === 2 && st.veil, blocked = veiled && tier === 'light', veil = veiled && !blocked;
-        // 主角光環：撐住後的下一題傷害 +50%，不管答對答錯都只算一次
-        const boost = st.revenge ? TRAIT.revenge : 1; st.revenge = false;
+        // 主角光環：剩 1 HP 時，每一擊都 +50%
+        const boost = lastStand(st) ? TRAIT.lastStand : 1;
         const isFinisher = !veiled && (st.mHp - Math.round(baseMv.dmg * boost) <= 0);
         const mv = isFinisher ? f.moves.fin : baseMv;
         const dmg = blocked ? 0 : isFinisher ? st.mHp : Math.round((veil ? 20 : mv.dmg) * boost);
@@ -892,19 +893,19 @@
     // 扣血。皮卡丘每隻 BOSS 有一次機會，致命傷會撐在 1 滴
     _takeHit(raw) {
       const st = this.state, was = st.pHp; let dmg = raw, saved = false;
-      st.revenge = false;
-      if (isPika(st) && st.guard > 0 && was > 1 && was - raw <= 0) { saved = true; st.guard--; st.revenge = true; dmg = was - 1; }
+      if (hasAura(st) && st.guard > 0 && was > 1 && was - raw <= 0) { saved = true; st.guard--; dmg = was - 1; }
       st.pHp = Math.max(0, was - dmg);
       return { dmg, saved, isFinisher: st.pHp <= 0 };
     }
     _aura() {
       const say = () => this._banner('主角光環發動！皮卡丘撐住了，剩下 1 HP！', 'aura');
-      // 只有披風型態播專屬動畫；原版皮卡丘用金光閃爍，不會提前露出披風
-      if (this.state.fighter === 'pikay' && loadSheet('pikay', 'aura')?.ready) {
+      // 倒地 → 睜眼發光 → 爬起來爆發
+      if (loadSheet('pikay', 'aura')?.ready) {
         if (this.pSprite) this.pSprite.heat = null; // 謎擬Q 的暗影染色不要蓋到金光
         this.pSprite?.play('aura', { loop: false, onFrame: (i) => {
-          if (i === 2) { SFX.charge(); this.vfx?.triggerSkill('soft_impact', document.getElementById('bmRightF'), document.getElementById('bmLeftF'), 420); }
-          if (i === 6) say();
+          if (i === 2) { SFX.thud(); this.vfx?.triggerSkill('soft_impact', document.getElementById('bmRightF'), document.getElementById('bmLeftF'), 420); }
+          if (i === 5) SFX.charge();
+          if (i === 7) say();
         } });
         return;
       }
@@ -941,7 +942,7 @@
       const st = this.state;
       if (!this.between) return false;
       this._flush();
-      Object.assign(st, { stage: 2, mHp: FINAL.hp, mMax: FINAL.hp, veil: true, rage: false, guard: TRAIT.guards, revenge: false, pHp: Math.min(maxHp(st), st.pHp + FINAL.heal) });
+      Object.assign(st, { stage: 2, mHp: FINAL.hp, mMax: FINAL.hp, veil: true, rage: false, guard: TRAIT.guards, pHp: Math.min(maxHp(st), st.pHp + FINAL.heal) });
       const m = this.mSprite;
       if (m) { m.setChar('finalboss'); m.rest = 'idle'; m.heat = null; m.play('enter'); }
       this.stageBg?.setCameraFocus(0.7, 0.1); this.stageBg?.burst();
