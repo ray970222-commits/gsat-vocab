@@ -13,7 +13,7 @@ BattleCharacters.add({
   moves: {
     claw: { name: '龍爪', sheet: 'claw', odds: [3, 2], hit: 4, stop: 0.055, dash: [100, 480, 650, 1250], reach: 0.75 },
     // jolt：還沒進化時被打中，下一次答對不算連對
-    meteor: { name: '流星群', sheet: 'meteor', odds: [1, 3], hit: 4, shot: ['meteor_orb', 4, 5], boom: 'meteor_boom', stop: 0.07,
+    meteor: { name: '流星群', sheet: 'meteor', odds: [1, 3], hit: 6, shot: ['meteor_orb', 5, 6], boom: 'meteor_boom', stop: 0.07,
       jolt: { line: '流星群震盪！下一題答對不算連對！', screen: '震盪：下一題不算連對', wake: '連對 +0', wakeSub: '流星群震盪！' } },
   },
   ja: {
