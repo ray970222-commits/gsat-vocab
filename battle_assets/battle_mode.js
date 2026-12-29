@@ -537,12 +537,25 @@
       this.applyArena();
     }
 
+    // 腳底跟著背景的地面走：畫面變扁時背景會多裁掉上下，平台位置會移動
+    _ground() {
+      const arena = document.getElementById('bmArena'), lf = document.getElementById('bmLeftF'), rf = document.getElementById('bmRightF');
+      if (!arena || !lf || !rf) return;
+      const w = arena.clientWidth, h = arena.clientHeight, canal = this.stageBg?.arena === 'canal';
+      if (!w || !h) return;
+      const fit = Math.min(1, (h / w) * (16 / 9)), up = canal ? Math.max(3, h * (0.5 - 0.28 / fit)) : 0;
+      lf.style.bottom = canal ? `${up.toFixed(1)}px` : h < 170 ? '4px' : '10px'; rf.style.bottom = canal ? `${up.toFixed(1)}px` : h < 170 ? '5px' : '14px';
+      // 手機畫面扁、角色變小時，往中間靠一點才會站在平台上
+      const side = h < 170 && w < 700 ? Math.max(0, w * 0.21 - lf.offsetWidth / 2) : 0;
+      lf.style.left = side > 16 ? `${side.toFixed(1)}px` : ''; rf.style.right = side > 16 ? `${side.toFixed(1)}px` : '';
+    }
+
     applyArena() {
       const id = this.resolveArenaId();
       if (this.stageBg) this.stageBg.setArena(id);
-      const lf = document.getElementById('bmLeftF'), rf = document.getElementById('bmRightF');
-      if (lf) lf.style.bottom = id === 'canal' ? '22%' : '10px';
-      if (rf) rf.style.bottom = id === 'canal' ? '22%' : '14px';
+      const arena = document.getElementById('bmArena');
+      this._footObs?.disconnect(); this._ground();
+      if (arena && window.ResizeObserver) { this._footObs = new ResizeObserver(() => this._ground()); this._footObs.observe(arena); }
     }
 
     _startLoop() {
