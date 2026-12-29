@@ -28,7 +28,9 @@ export function keyFrom(data, w, h) {
 function glowArea(data, w, h, key, step) {
   const n = w * h, soft = new Uint8Array(n), q = [], far = (i) => Math.max(...[0, 1, 2].map((c) => Math.abs(data[i * 4 + c] - key[c])));
   for (let i = 0; i < n; i++) if (far(i) < 12) { soft[i] = 1; q.push(i); }
-  while (q.length) { const i = q.pop(), x = i % w; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) { if (j < 0 || j >= n || soft[j]) continue; if (Math.max(...[0, 1, 2].map((c) => Math.abs(data[i * 4 + c] - data[j * 4 + c]))) <= step) { soft[j] = 1; q.push(j); } } }
+  // 周圍 3×3 顏色差太多就是身體的邊緣，不能進去（只比相鄰兩點會從圓弧最平的地方漏進身體）
+  const edge = (i) => { const x = i % w, y = (i / w) | 0; for (let c = 0; c < 3; c++) { let lo = 255, hi = 0; for (let Y = Math.max(0, y - 1); Y <= Math.min(h - 1, y + 1); Y++) for (let X = Math.max(0, x - 1); X <= Math.min(w - 1, x + 1); X++) { const v = data[(Y * w + X) * 4 + c]; if (v < lo) lo = v; if (v > hi) hi = v; } if (hi - lo > step * 1.6) return true; } return false; };
+  while (q.length) { const i = q.pop(), x = i % w; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) { if (j < 0 || j >= n || soft[j]) continue; if (Math.max(...[0, 1, 2].map((c) => Math.abs(data[i * 4 + c] - data[j * 4 + c]))) <= step && !edge(j)) { soft[j] = 1; q.push(j); } } }
   return soft;
 }
 export function chroma(data, w, h, key, clip = [0.06, 0.94], glow = 0) {
@@ -48,6 +50,16 @@ export function chroma(data, w, h, key, clip = [0.06, 0.94], glow = 0) {
     d.forEach((v, c) => { if (v > 0.5) t = Math.min(t, (255 - key[c]) / v); else if (v < -0.5) t = Math.min(t, key[c] / -v); });
     const a = t > 50 ? 0 : 1 / Math.max(1, t); for (let c = 0; c < 3; c++) data[i * 4 + c] = a ? Math.round(clamp(key[c] + d[c] / a, 0, 255)) : 0;
     data[i * 4 + 3] = Math.round(clamp((a - 0.03) / 0.97, 0, 1) * src[i * 4 + 3]);
+  }
+  if (soft) { // 身體和光暈交界的細邊：看這一點身體佔幾成，用兩邊的顏色重新混合，才不會留一圈背景色
+    const ring = new Uint8Array(n), near2 = (i, r, ok) => { const x = i % w, y = (i / w) | 0; let best = -1, bd = 99; for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const X = x + dx, Y = y + dy, d = dx * dx + dy * dy; if (X < 0 || Y < 0 || X >= w || Y >= h || d >= bd) continue; if (ok(Y * w + X)) { bd = d; best = Y * w + X; } } return best; };
+    for (let i = 0; i < n; i++) if (!soft[i] && near2(i, alpha[i] < 0.98 ? 8 : 3, (j) => soft[j]) >= 0) ring[i] = 1;
+    for (let i = 0; i < n; i++) if (ring[i]) {
+      const G = near2(i, 8, (j) => soft[j]), B = near2(i, 9, (j) => !soft[j] && !ring[j] && alpha[j] >= 0.98); if (G < 0 || B < 0) continue;
+      let dot = 0, len = 0; for (let c = 0; c < 3; c++) { const v = src[B * 4 + c] - src[G * 4 + c]; dot += (src[i * 4 + c] - src[G * 4 + c]) * v; len += v * v; }
+      const k = len ? clamp(dot / len, 0, 1) : 1, ga = data[G * 4 + 3] / 255 * (1 - k), a = k + ga;
+      for (let c = 0; c < 3; c++) data[i * 4 + c] = a ? Math.round((k * src[B * 4 + c] + ga * data[G * 4 + c]) / a) : 0; data[i * 4 + 3] = Math.round(a * 255);
+    }
   }
 }
 function grow(alpha, w, h, r) { // 離透明處 r 格以內
