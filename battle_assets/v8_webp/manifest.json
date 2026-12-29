@@ -333,6 +333,84 @@
    "oy": 77,
    "cell": 384,
    "fps": 24
+  },
+  "barrier": {
+   "file": "v8_webp/mewtwo_barrier.webp",
+   "frames": 9,
+   "cols": 4,
+   "rows": 3,
+   "fw": 331,
+   "fh": 330,
+   "ox": 40,
+   "oy": 54,
+   "cell": 384,
+   "fps": 18,
+   "dur": [
+    90,
+    100,
+    105,
+    110,
+    95,
+    95,
+    125,
+    100,
+    100
+   ],
+   "mix": 0.035
+  },
+  "guard": {
+   "file": "v8_webp/mewtwo_guard.webp",
+   "frames": 2,
+   "cols": 2,
+   "rows": 1,
+   "fw": 309,
+   "fh": 328,
+   "ox": 50,
+   "oy": 54,
+   "cell": 384,
+   "fps": 18,
+   "dur": [
+    1000,
+    1000
+   ],
+   "cyc": 1,
+   "mix": 0.4
+  },
+  "crack": {
+   "file": "v8_webp/mewtwo_crack.webp",
+   "frames": 8,
+   "cols": 4,
+   "rows": 2,
+   "fw": 324,
+   "fh": 330,
+   "ox": 43,
+   "oy": 54,
+   "cell": 384,
+   "fps": 18,
+   "dur": [
+    210,
+    210,
+    210,
+    210,
+    210,
+    210,
+    210,
+    400
+   ],
+   "cyc": 1,
+   "mix": 0.07
+  },
+  "shield": {
+   "file": "v8_webp/mewtwo_shield.webp",
+   "frames": 2,
+   "cols": 2,
+   "rows": 1,
+   "fw": 309,
+   "fh": 309,
+   "ox": 50,
+   "oy": 73,
+   "cell": 384,
+   "fps": 18
   }
  },
  "finalboss": {

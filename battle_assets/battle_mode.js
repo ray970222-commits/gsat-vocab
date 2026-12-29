@@ -31,6 +31,9 @@
       finisher: { name: '巨影裂爪', sheet: 'finisher', hits: [], dash: [620, 1190, 1720, 2250], len: 2300, reach: 0.36 },
     },
   };
+  // 超夢的念力屏障：整場一次，要調整只改這裡
+  const BARRIER = { at: 0.5, hits: 2, weak: 0.5, backlash: 10 }; // 剩幾成血開盾、中慢速要打幾下、中慢速傷害倍率、快速破盾的額外傷害
+  const GUARD_POSE = { intact: 'guard', cracked: 'crack' };
   const MEGA_COMBO = 3;
 
   const FIGHTERS = {
@@ -317,6 +320,10 @@
       }
       // 記住沒打光的樣子，給下一次融接用
       const k = this.last.getContext('2d'); k.globalCompositeOperation = 'copy'; k.drawImage(cv, 0, 0);
+      if (this.shield && !['guard', 'crack', 'barrier', 'ko'].includes(this.moveId)) {
+        const e = loadSheet('mewtwo', 'shield'), o = e?.meta;
+        if (e?.ready) ctx.drawImage(e.img, this.shield === 'cracked' ? o.fw : 0, 0, o.fw, o.fh, o.ox + this.px, o.oy + this.py, o.fw, o.fh);
+      }
       shade(cv, ctx, window.battleQuiz?.resolveArenaId());
       this.scorch(ctx, dt);
       this.drawOver(ctx, dt);
@@ -355,6 +362,7 @@
       tone('sine', 160, 42, 0.38, 0.16, 0.15);
     },
     thud() { tone('sine', 120, 45, 0.18, 0.14); noise(0.12, 0.08, 700, 160); },
+    shatter() { noise(0.22, 0.14, 5200, 1800); [1900, 2500, 3100].forEach((f, i) => tone('triangle', f, f * 0.6, 0.16, 0.05, i * 0.04)); },
     charge() { tone('sine', 180, 620, 0.9, 0.09); tone('triangle', 260, 880, 0.9, 0.05, 0.1); },
     mega() { [330, 440, 554, 659, 880].forEach((f, i) => tone('triangle', f, f * 1.04, 0.24, 0.1, i * 0.1)); },
   };
@@ -475,6 +483,7 @@
         stage: 1, veil: false, rage: false, lastBoss: '',
         megaDone: false, megaPending: false,
         guard: TRAIT.guards,
+        barrier: null, barrierHits: 0, barrierUsed: false, // 念力屏障：null／intact／cracked
         kind, lastMove: '',
       };
       ensureManifest().then(() => preloadFighter(this.prefs.fighter));
@@ -502,6 +511,7 @@
             </div>
             <div class="bm-dark" id="bmDark"></div>
             <div class="bm-trait" id="bmTrait" hidden></div>
+            <div class="bm-ward" id="bmWard" hidden></div>
             <div id="bmComboSlot"></div>
             <div class="bm-fighter left" id="bmLeftF"><div class="bm-shadow"></div><canvas id="bmPCanvas"${BIG.includes(this.prefs.fighter) ? ' class="big" width="532" height="496"' : ' width="384" height="384"'}></canvas></div>
             <div class="bm-fighter right" id="bmRightF"><div class="bm-shadow"></div><canvas id="bmMCanvas" width="384" height="384"></canvas></div>
@@ -516,8 +526,9 @@
         this.pSprite = new SpritePlayer(document.getElementById('bmPCanvas'), this.state.fighter);
         this.mSprite = new SpritePlayer(document.getElementById('bmMCanvas'), this.state.stage === 2 ? 'finalboss' : 'mewtwo');
         if (this.state.rage) this.mSprite.rest = 'rage';
+        this._syncShield();
         this.pSprite.play(this.state.pHp <= 0 ? 'ko' : 'idle', { loop: this.state.pHp > 0, holdLast: this.state.pHp <= 0 });
-        this.mSprite.play(this.state.mHp <= 0 ? 'ko' : 'idle', { loop: this.state.mHp > 0, holdLast: this.state.mHp <= 0 });
+        this.mSprite.play(this.state.mHp <= 0 ? 'ko' : this.state.barrier ? this.mSprite.rest : 'idle', { loop: this.state.mHp > 0, holdLast: this.state.mHp <= 0 });
 
         this.vfx?.destroy();
         this.vfx = window.BattleVFXEngine ? new window.BattleVFXEngine(arena) : null;
@@ -662,6 +673,7 @@
       arena?.classList.remove('finisher-p', 'finisher-m', 'mega-cin');
       this.evolving?.();
       // 該進化但動畫還沒開始就換題：直接換成進化型態，不讓這次進化消失
+      this._syncShield(true);
       const st = this.state, G = st?.megaDue && !st.megaDone && MEGA[st.fighter];
       if (G) {
         Object.assign(st, { megaDone: true, megaPending: false, fighter: G.to });
@@ -670,6 +682,33 @@
         this._banner(G.line, G.bar); this._updateUI();
       }
       if (st) st.megaDue = 0;
+    }
+    // 讓超夢的站姿和光罩跟目前的屏障狀態一致
+    _syncShield(now) {
+      const st = this.state, m = this.mSprite;
+      if (!st || !m || st.stage !== 1 || m.charId !== 'mewtwo') return;
+      m.shield = st.barrier; m.rest = GUARD_POSE[st.barrier] || 'idle';
+      if (now && st.mHp > 0 && m.moveId !== m.rest && ['idle', 'guard', 'crack', 'barrier'].includes(m.moveId)) m.play(m.rest, { loop: true });
+    }
+    _openBarrier() {
+      const st = this.state, m = this.mSprite;
+      if (!st || !m || st.stage !== 1 || !st.barrier || m.rest !== 'idle') return; // 已經開好了
+      if (this._evolveBusy()) { this._later(() => this._openBarrier(), 200); return; } // 我方正在進化，等播完再開盾
+      m.rest = GUARD_POSE[st.barrier];
+      this._banner('超夢展開了念力屏障！快速答題可直接貫穿破盾！', 'guard');
+      m.play('barrier', { loop: false, onFrame: (i) => { if (i === 3) SFX.charge(); if (i === 6) { m.shield = st.barrier; this._updateUI(); } } });
+      this._later(() => { m.shield = st.barrier; this._updateUI(); }, 1000);
+    }
+    // 破盾：短暫閃光加六角碎片
+    _shatter(big) {
+      const rf = document.getElementById('bmRightF'); if (!rf) return;
+      const box = document.createElement('div'); box.className = 'bm-shards' + (big ? ' big' : '');
+      box.innerHTML = '<b></b>' + Array.from({ length: big ? 18 : 11 }, (_, i, n = big ? 18 : 11) => {
+        const a = i / n * Math.PI * 2 + (i % 3) * 0.2, r = (big ? 78 : 56) + (i * 7 % 5) * 5, c = 9 + (i * 5 % 4) * 3;
+        return `<i style="left:${50 + Math.cos(a) * 34}%;top:${50 + Math.sin(a) * 34}%;width:${c}%;--x:${(Math.cos(a) * r).toFixed(0)}px;--y:${(Math.sin(a) * r).toFixed(0)}px;--r:${(i % 2 ? 1 : -1) * (90 + i * 13)}deg"></i>`;
+      }).join('');
+      rf.appendChild(box); setTimeout(() => box.remove(), 900);
+      SFX.shatter();
     }
     // 正要進化或進化中；超過 7 秒就不等了，避免卡住
     _evolveBusy() {
@@ -722,6 +761,8 @@
       const cs = document.getElementById('bmComboSlot');
       if (cs) cs.innerHTML = st.combo >= 2 ? `<div class="bm-combo${st.fighter === 'megax' ? ' megax' : ''}">${st.combo} 連擊${MEGA[this.prefs.fighter].brief && st.megaDone && !st.megaPending ? '' : ' COMBO'}${st.megaDone && !st.megaPending ? '・' + MEGA[this.prefs.fighter].tag : ''}！</div>` : '';
       this._gem();
+      const wd = document.getElementById('bmWard'), shown = this.mSprite?.shield;
+      if (wd) { wd.hidden = !shown; if (shown) { wd.className = 'bm-ward ' + shown; wd.innerHTML = `<b></b>${shown === 'intact' ? '屏障 2/2' : '裂紋 1/2'}`; } }
       const tr = document.getElementById('bmTrait');
       if (tr) {
         tr.hidden = !hasAura(st);
@@ -814,9 +855,12 @@
         const veiled = st.stage === 2 && st.veil, blocked = veiled && tier === 'light', veil = veiled && !blocked;
         // 主角光環：剩 1 HP 時，每一擊都 +50%
         const boost = lastStand(st) ? TRAIT.lastStand : 1;
-        const isFinisher = !veiled && (st.mHp - Math.round(baseMv.dmg * boost) <= 0);
+        // 念力屏障：快速直接貫穿並反噬，中慢速減半、打兩下才破
+        const shielded = st.stage === 1 && !!st.barrier, pierce = shielded && tier === 'crit';
+        const raw = Math.round(baseMv.dmg * boost), hitDmg = !shielded ? raw : pierce ? raw + BARRIER.backlash : Math.round(raw * BARRIER.weak);
+        const isFinisher = !veiled && (st.mHp - hitDmg <= 0);
         const mv = isFinisher ? f.moves.fin : baseMv;
-        const dmg = blocked ? 0 : isFinisher ? st.mHp : Math.round((veil ? 20 : mv.dmg) * boost);
+        const dmg = blocked ? 0 : isFinisher ? st.mHp : veil ? Math.round(20 * boost) : hitDmg;
         // 落花回血：只有仙子伊布，而且要還沒滿血
         const heal = st.fighter === 'sylveon' ? Math.min(maxHp(st) - st.pHp, Math.round(maxHp(st) * TRAIT.petalHeal[tier])) : 0;
         st.pHp += heal; st.healing = heal; // 畫面上的血量等花瓣綻放那格才加上去
@@ -824,6 +868,13 @@
         const toRage = st.stage === 2 && !st.rage && !isFinisher && st.mHp - dmg <= st.mMax / 2;
         if (toRage) st.rage = true;
         st.mHp = Math.max(0, st.mHp - dmg);
+        let broke = null, opens = false;
+        if (shielded) {
+          if (pierce || isFinisher || --st.barrierHits <= 0) { broke = pierce ? 'pierce' : 'worn'; st.barrier = null; st.barrierHits = 0; }
+          else st.barrier = 'cracked';
+        } else if (st.stage === 1 && !st.barrierUsed && st.mHp > 0 && st.mHp <= st.mMax * BARRIER.at) {
+          opens = true; st.barrierUsed = true; st.barrier = 'intact'; st.barrierHits = BARRIER.hits;
+        }
         st.lastMove = mv.name;
         const willMega = (MEGA[st.fighter] && !st.megaDone && st.combo >= MEGA_COMBO && !(isFinisher && st.stage === 2)); // 打倒超夢那一擊剛好湊滿 3 連擊，也要進化
         if (willMega) st.megaDue = performance.now();
@@ -842,7 +893,9 @@
         const land = () => {
           if (this.pending !== hitId) return; this.pending = null;
           if (isFinisher || tier === 'crit') this.stageBg?.burst();
-          this._pop(blocked ? 76 : 80, 13, blocked ? '沒打破！' : `-${dmg}`, blocked ? '答得太慢' : veil ? (boost > 1 ? '破偽裝！傷害 +50%' : '偽裝被打破了！') : isFinisher ? '終結一擊！' : boost > 1 ? '羈絆反擊！傷害 +50%！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
+          if (shielded) this._syncShield();
+          if (broke) this._shatter(broke === 'pierce');
+          this._pop(blocked ? 76 : 80, 13, blocked ? '沒打破！' : `-${pierce && !isFinisher ? raw : dmg}`, blocked ? '答得太慢' : veil ? (boost > 1 ? '破偽裝！傷害 +50%' : '偽裝被打破了！') : isFinisher ? '終結一擊！' : shielded && !pierce ? '屏障！傷害減半' : boost > 1 ? '羈絆反擊！傷害 +50%！' : (tier === 'crit' ? '會心一擊！' : '命中！'), mv.pop);
           if (isFinisher) {
             this.mSprite?.play('ko', { holdLast: true });
             this._koStamp(st.stage === 2 ? 'VICTORY!' : 'K.O.!!');
@@ -856,7 +909,11 @@
           } else if (veil) {
             this.mSprite?.play('disguise');
           } else {
-            this.mSprite?.play(st.stage === 2 && tier === 'crit' ? 'hurt_big' : 'hurt', { loop: false, onDone: toRage ? () => this._awaken() : null });
+            this.mSprite?.play(st.stage === 2 && tier === 'crit' ? 'hurt_big' : 'hurt', { loop: false, onDone: toRage ? () => this._awaken() : opens ? () => this._openBarrier() : null });
+            if (opens) this._later(() => this._openBarrier(), 2600); // 受擊圖沒載到也會開盾
+            if (pierce) { this._banner(`念力屏障擊碎！反噬傷害 -${BARRIER.backlash} HP！`, 'guard'); this._later(() => this._pop(66, 30, `-${BARRIER.backlash}`, '反噬', 'boss'), 320); }
+            else if (broke) this._banner('念力屏障碎裂了！', 'guard');
+            else if (shielded) this._banner('念力屏障出現裂痕！再 1 擊破盾，快速答題可直接貫穿！', 'guard');
           }
           this._updateUI();
         };
@@ -970,9 +1027,9 @@
       const st = this.state;
       if (!this.between) return false;
       this._flush();
-      Object.assign(st, { stage: 2, mHp: FINAL.hp, mMax: FINAL.hp, veil: true, rage: false, guard: TRAIT.guards, pHp: Math.min(maxHp(st), st.pHp + FINAL.heal) });
+      Object.assign(st, { stage: 2, mHp: FINAL.hp, mMax: FINAL.hp, veil: true, rage: false, guard: TRAIT.guards, barrier: null, barrierHits: 0, pHp: Math.min(maxHp(st), st.pHp + FINAL.heal) });
       const m = this.mSprite;
-      if (m) { m.setChar('finalboss'); m.rest = 'idle'; m.heat = null; m.play('enter'); }
+      if (m) { m.setChar('finalboss'); m.rest = 'idle'; m.heat = null; m.shield = null; m.play('enter'); }
       this.stageBg?.setCameraFocus(0.7, 0.1); this.stageBg?.burst();
       SFX.hit(false, true);
       this._banner(`最終 BOSS「${FINAL.name}」現身！`, 'fin-boss');
