@@ -44,14 +44,14 @@ if (player) {
   }
   await sheet(`${id}x_evolve`, 3, 3, Array.from({ length: 9 }, (_, i) => ({ color: i < 5 ? '#e08a3c' : '#c03a4a', sy: 1 + (i % 2) * 0.05, glow: i === 4 || i === 5 ? 1 : 0 })), G);
   await sheet('orb', 1, 1, [orb('#ff7a2c')], G); await sheet('boom', 2, 2, boom, G);
-  forms.push(form(id), form(id + 'x', [{ name: 'evolve', image: `sheets/${id}x_evolve.png`, grid: [3, 3], fps: 6 }]));
+  forms.push(form(id), form(id + 'x', [{ name: 'evolve', image: `sheets/${id}x_evolve.png`, grid: [3, 3], glow: true, fps: 6 }]));
 } else {
   await sheet('idle', 2, 2, breath({ glow: 1 })); await sheet('hurt', 2, 2, hurt); await sheet('rage', 2, 2, breath({ glow: 2, eye: '#f33' }));
   await sheet('enter', 3, 3, Array.from({ length: 9 }, (_, i) => ({ sy: 0.3 + i * 0.0875, glow: 1 }))); await sheet('awaken', 3, 3, Array.from({ length: 9 }, (_, i) => ({ sy: i < 4 ? 1 - i * 0.05 : 1.05, glow: i < 4 ? 0 : 2, eye: i < 4 ? '#222' : '#f33' })));
   await sheet('ko', 3, 3, [...Array.from({ length: 8 }, (_, i) => ({ sy: 1 - i * 0.11, sx: 1 + i * 0.04 })), null]);
   await sheet('ball', 3, 3, attack()); await sheet('claw', 3, 3, attack({ eye: '#f33' })); await sheet('orb', 1, 1, [orb('#7a4fb0')]); await sheet('boom', 2, 2, boom);
   forms.push({ id, facing: 'left', height: 290, sheets: [
-    { name: 'idle', image: 'sheets/idle.png', grid: [2, 2], dur: [420, 260, 420, 260] }, { name: 'rage', image: 'sheets/rage.png', grid: [2, 2], dur: [360, 220, 360, 220] }, { name: 'enter', image: 'sheets/enter.png', grid: [3, 3], fps: 8 }, { name: 'awaken', image: 'sheets/awaken.png', grid: [3, 3], fps: 6 },
+    { name: 'idle', image: 'sheets/idle.png', grid: [2, 2], glow: true, dur: [420, 260, 420, 260] }, { name: 'rage', image: 'sheets/rage.png', grid: [2, 2], glow: true, dur: [360, 220, 360, 220] }, { name: 'enter', image: 'sheets/enter.png', grid: [3, 3], glow: true, fps: 8 }, { name: 'awaken', image: 'sheets/awaken.png', grid: [3, 3], glow: true, fps: 6 },
     { name: 'hurt', image: 'sheets/hurt.png', grid: [2, 2], dur: [80, 100, 140, 120] }, { name: 'hurt_big', alias: 'hurt' }, { name: 'ko', image: 'sheets/ko.png', grid: [3, 3], fps: 9, emptyFinalFrame: true },
     { name: 'ball', image: 'sheets/ball.png', grid: [3, 3], fps: 9 }, { name: 'claw', image: 'sheets/claw.png', grid: [3, 3], fps: 9 }, { name: 'orb', image: 'sheets/orb.png', grid: [1, 1], type: 'shot', scale: 0.4 }, { name: 'boom', image: 'sheets/boom.png', grid: [2, 2], type: 'boom', fps: 12 }] });
 }

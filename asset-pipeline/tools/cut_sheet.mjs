@@ -24,7 +24,15 @@ export function keyFrom(data, w, h) {
 }
 
 // 色鍵去背：用「比背景色多出多少」推算透明度，煙霧和光暈會留下半透明；再把混進去的背景色扣掉
-export function chroma(data, w, h, key, clip = [0.06, 0.94]) {
+// glow：有半透明光暈或煙霧的圖。從背景開始，沿著「顏色慢慢變」的地方找出光暈，再反推原本的顏色和透明度；身體有清楚的邊緣，不會被算進去
+function glowArea(data, w, h, key, step) {
+  const n = w * h, soft = new Uint8Array(n), q = [], far = (i) => Math.max(...[0, 1, 2].map((c) => Math.abs(data[i * 4 + c] - key[c])));
+  for (let i = 0; i < n; i++) if (far(i) < 12) { soft[i] = 1; q.push(i); }
+  while (q.length) { const i = q.pop(), x = i % w; for (const j of [x ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) { if (j < 0 || j >= n || soft[j]) continue; if (Math.max(...[0, 1, 2].map((c) => Math.abs(data[i * 4 + c] - data[j * 4 + c]))) <= step) { soft[j] = 1; q.push(j); } } }
+  return soft;
+}
+export function chroma(data, w, h, key, clip = [0.06, 0.94], glow = 0) {
+  const src = glow ? Buffer.from(data) : null, soft = glow ? glowArea(data, w, h, key, glow === true ? 14 : glow) : null;
   const top = Math.max(...key), hi = [0, 1, 2].filter((c) => key[c] > top * 0.6), lo = [0, 1, 2].filter((c) => !hi.includes(c));
   const diff = (r) => Math.min(...hi.map((c) => r[c])) - Math.max(...lo.map((c) => r[c])), full = diff(key), n = w * h, alpha = new Float32Array(n);
   for (let i = 0; i < n; i++) { const p = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]], a = 1 - Math.max(0, diff(p)) / full; alpha[i] = clamp((a - clip[0]) / (clip[1] - clip[0]), 0, 1) * data[i * 4 + 3] / 255; }
@@ -34,6 +42,12 @@ export function chroma(data, w, h, key, clip = [0.06, 0.94]) {
     if (a > 0 && a < 1) for (let c = 0; c < 3; c++) p[c] = clamp((p[c] - (1 - a) * key[c]) / a, 0, 255);
     if (a < 0.98 || near[i]) { const m = Math.max(...lo.map((c) => p[c])); for (const c of hi) p[c] = Math.min(p[c], m); } // 只清邊緣的溢色，身體裡本來的顏色不動
     for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(p[c]); data[i * 4 + 3] = Math.round(a * 255);
+  }
+  if (soft) for (let i = 0; i < n; i++) if (soft[i]) { // 光暈：從背景色往這個顏色一直延伸到最鮮豔的地方，就是光暈原本的顏色
+    const d = [0, 1, 2].map((c) => src[i * 4 + c] - key[c]); let t = 1e9;
+    d.forEach((v, c) => { if (v > 0.5) t = Math.min(t, (255 - key[c]) / v); else if (v < -0.5) t = Math.min(t, key[c] / -v); });
+    const a = t > 50 ? 0 : 1 / Math.max(1, t); for (let c = 0; c < 3; c++) data[i * 4 + c] = a ? Math.round(clamp(key[c] + d[c] / a, 0, 255)) : 0;
+    data[i * 4 + 3] = Math.round(clamp((a - 0.03) / 0.97, 0, 1) * src[i * 4 + 3]);
   }
 }
 function grow(alpha, w, h, r) { // 離透明處 r 格以內
@@ -91,7 +105,7 @@ async function readFrames(dir, s, note) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { // 由左到右、由上到下
       const x0 = Math.round(W * c / cols) + inset, x1 = Math.round(W * (c + 1) / cols) - inset, y0 = Math.round(H * r / rows) + inset, y1 = Math.round(H * (r + 1) / rows) - inset, w = x1 - x0, h = y1 - y0, d = Buffer.alloc(w * h * 4), k = frames.length;
       for (let y = 0; y < h; y++) data.copy(d, y * w * 4, ((y + y0) * W + x0) * 4, ((y + y0) * W + x1) * 4);
-      if (bg.mode === 'chroma') chroma(d, w, h, bg.key, s.clip); else if (bg.mode === 'white') white(d, w, h, s.tolerance, (s.holes || []).filter((q) => q[0] === k).map((q) => q.slice(1)));
+      if (bg.mode === 'chroma') chroma(d, w, h, bg.key, s.clip, s.glow); else if (bg.mode === 'white') white(d, w, h, s.tolerance, (s.holes || []).filter((q) => q[0] === k).map((q) => q.slice(1)));
       dust(d, w, h, s.dust ?? Math.round(w * h * 0.00012));
       frames.push({ d, w, h, ...measure(d, w, h) });
     }

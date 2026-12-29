@@ -146,7 +146,8 @@ if (fresh.length) await step('新角色試打（中文和日文各打一輪）',
       const junk = log.find((l) => / (html|text|insert|aria-label)=/.test(l) && /undefined|NaN|\[object|\{n\}/.test(l)) || log.find((l) => /(draw|style).*NaN/.test(l));
       if (junk) bad.push(`${w} 畫面出現壞掉的內容：${junk.slice(0, 200)}`);
       if (!end.ended) bad.push(`${w} 打完 ${end.questions} 題還沒分出勝負`);
-      if (/^win|^slow/.test(name) !== /勝利/.test(end.headline) && end.ended && name !== 'slow') bad.push(`${w} 結果不合理：${end.headline}`);
+      // 只有全部答快（一定贏）和全部答錯／時間到（一定輸）的結果是固定的，其他場次看角色強弱
+      if (end.ended && (name === 'win' ? !/勝利/.test(end.headline) : /^(lose|late)$/.test(name) && /勝利/.test(end.headline))) bad.push(`${w} 結果不合理：${end.headline}`);
       for (const l of log) { const m = l.match(/使出「(.+?)」| の (.+?)！/); if (m) seen.add(m[1] || m[2]); }
     }
     const names = c.role === 'player' ? Object.values(c.forms).flatMap((f) => Object.values(f.moves).map((m) => m.name)) : Object.values(c.moves).map((m) => m.name);
