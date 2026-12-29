@@ -69,11 +69,11 @@ async function tick() {
   say(`✗ ${id} 匯入失敗，已還原，原因在 ${path.join(to, 'error.log')}`); return true;
 }
 
-// 同時只能開一個
-if (fs.existsSync(LOCK)) { const pid = +fs.readFileSync(LOCK, 'utf8'); let alive = false; try { process.kill(pid, 0); alive = pid !== process.pid; } catch {} if (alive) { console.error(`監聽已經開著了（程序 ${pid}）`); process.exit(1); } }
-fs.writeFileSync(LOCK, String(process.pid));
+// 同時只能開一個。開著時每 10 秒更新一次鎖檔，超過 1 分鐘沒更新就當作上次沒關好
+if (fs.existsSync(LOCK)) { const pid = +fs.readFileSync(LOCK, 'utf8'); let alive = false; try { process.kill(pid, 0); alive = pid !== process.pid && Date.now() - fs.statSync(LOCK).mtimeMs < 60000; } catch {} if (alive) { console.error(`監聽已經開著了（程序 ${pid}）`); process.exit(1); } }
+fs.writeFileSync(LOCK, String(process.pid)); setInterval(() => fs.writeFileSync(LOCK, String(process.pid)), 10000).unref();
 const bye = () => { fs.rmSync(LOCK, { force: true }); process.exit(0); };
-process.on('SIGINT', bye); process.on('SIGTERM', bye);
+process.on('SIGINT', bye); process.on('SIGTERM', bye); process.on('SIGHUP', bye);
 say(`監聽 ${path.join(PIPE, 'incoming')}，每 ${EVERY / 1000} 秒看一次`);
 for (;;) {
   let did = false;
