@@ -387,7 +387,8 @@
       ensureManifest();
     }
 
-    timeLimitFor(kind) { return kind === 'mean' ? 10 : 30; }
+    // 各網站可以用 battleQuiz.limits 設定每種題型的秒數
+    timeLimitFor(kind) { return this.limits?.[kind] || (kind === 'mean' ? 10 : 30); }
 
     renderSetupMarkup() {
       return `
@@ -433,7 +434,7 @@
       try {
         const H = JSON.parse((await (await fetch('sw.js', { cache: 'no-store' })).text()).match(/const H=(\{.*?\})/)[1]);
         const base = new URL('./', location.href).href, all = Object.keys(H).filter((f) => /^(battle_assets\/(?!v6_sheets)|d\/|index\.|phrases)/.test(f));
-        const missing = async () => { const c = await caches.open('gsat-vocab'), has = new Set((await c.keys()).map((r) => r.url)); return all.filter((f) => !has.has(base + f + '?h=' + H[f])); };
+        const missing = async () => { const c = await caches.open(window.BATTLE_CACHE || 'gsat-vocab'), has = new Set((await c.keys()).map((r) => r.url)); return all.filter((f) => !has.has(base + f + '?h=' + H[f])); };
         const done = () => { btn.hidden = true; txt.textContent = '✓ 對戰素材已存在這台裝置，用行動數據玩不用再下載'; };
         let need = await missing();
         if (!need.length) return done();
@@ -445,7 +446,7 @@
           btn.textContent = '下載中'; say('準備中…');
           navigator.storage?.persist?.().catch(() => {});
           await sw.ready;
-          const c = await caches.open('gsat-vocab'), n = need.length; let ok = 0, bad = 0;
+          const c = await caches.open(window.BATTLE_CACHE || 'gsat-vocab'), n = need.length; let ok = 0, bad = 0;
           const work = async () => {
             for (let f; (f = need.pop());) {
               try { const u = base + f + '?h=' + H[f], r = await fetch(u); if (r.status !== 200) throw 0; await c.put(u, r); ok++; } catch (e) { bad++; }
@@ -703,7 +704,8 @@
     // 破盾動畫：第 2 格爆裂，配碎盾聲、小震動和卡幀
     _crash(at) {
       this.mSprite?.play('break', { loop: false, onFrame: (i) => {
-        if (i === 1) { SFX.shatter(); this._thud(); for (const m of [this.pSprite, this.mSprite]) if (m) m.hold = 0.045; }
+        if (this.mSprite) this.mSprite.heat = null; // 火焰的焦黑染色不要染到水晶碎片
+        if (i === 1) { if (this.mSprite) this.mSprite.mix = 0; SFX.shatter(); this._thud(); for (const m of [this.pSprite, this.mSprite]) if (m) m.hold = 0.045; }
         at(i);
       } });
     }
