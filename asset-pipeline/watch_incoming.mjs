@@ -20,7 +20,7 @@ for (const k of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC)/.test(k) && k !== 'CL
 
 // 給匯入用的 Claude 的權限：可以改網站檔案、跑這幾支工具；不能 push、不能改引擎和工具、不能上網
 const RUN = ['job', 'cut', 'build:characters', 'sync:japanese', 'hash', 'check'].flatMap((s) => [`Bash(npm run ${s})`, `Bash(npm run ${s} *)`, `PowerShell(npm run ${s})`, `PowerShell(npm run ${s} *)`]);
-const DENY = ['Bash(git *)', 'PowerShell(git *)', 'WebFetch', 'WebSearch', 'Edit(/asset-pipeline/tools/**)', 'Edit(/asset-pipeline/*.mjs)', 'Edit(/asset-pipeline/*.md)', 'Edit(/battle_assets/battle_mode.*)', 'Edit(/battle_assets/battle_vfx.js)', 'Edit(/battle_assets/characters/_registry.js)', 'Edit(/package.json)', 'Edit(/.git/**)', 'Edit(/index.html)'];
+const DENY = ['Bash(git *)', 'PowerShell(git *)', 'WebFetch', 'WebSearch', 'RemoteTrigger', 'Workflow', 'CronCreate', 'CronDelete', 'EnterWorktree', 'ExitWorktree', 'DesignSync', 'PushNotification', 'Edit(/asset-pipeline/tools/**)', 'Edit(/asset-pipeline/*.mjs)', 'Edit(/asset-pipeline/*.md)', 'Edit(/battle_assets/battle_mode.*)', 'Edit(/battle_assets/battle_vfx.js)', 'Edit(/battle_assets/characters/_registry.js)', 'Edit(/package.json)', 'Edit(/.git/**)', 'Edit(/index.html)'];
 
 const ready = () => fs.readdirSync(path.join(PIPE, 'incoming'), { withFileTypes: true }).filter((e) => e.isDirectory() && ['READY', 'spec.json'].every((f) => fs.existsSync(path.join(PIPE, 'incoming', e.name, f)))).map((e) => e.name).sort((a, b) => fs.statSync(path.join(PIPE, 'incoming', a, 'READY')).mtimeMs - fs.statSync(path.join(PIPE, 'incoming', b, 'READY')).mtimeMs);
 const inWork = () => fs.readdirSync(path.join(PIPE, 'processing'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
