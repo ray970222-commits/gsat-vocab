@@ -52,7 +52,7 @@ export function createWorld({ manifest, search = '', seed = 1, images = true, re
 
   class El {
     constructor(tag) { this.tag = tag; this.attrs = {}; this.kids = []; this.parentNode = null; this.cls = []; this._text = ''; this.n = 0; this.listeners = {}; const el = this;
-      this.style = new Proxy({}, { set(t, k, v) { if (t[k] !== v) { t[k] = v; say(`${el.label()} style.${String(k)}=${v}`); } return true; } });
+      this.style = new Proxy({}, { get(t, k) { return k === 'setProperty' ? (n, v) => { if (t[n] !== v) { t[n] = v; say(`${el.label()} style.${n}=${v}`); } } : t[k]; }, set(t, k, v) { if (t[k] !== v) { t[k] = v; say(`${el.label()} style.${String(k)}=${v}`); } return true; } });
       this.dataset = new Proxy({}, { get: (t, k) => el.attrs['data-' + String(k).replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())], set: (t, k, v) => { el.attrs['data-' + String(k).replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())] = String(v); return true; } });
       this.classList = {
         add: (...c) => c.forEach((x) => { if (!this.cls.includes(x)) { this.cls.push(x); say(`${this.label()} +${x}`); } }),

@@ -1,6 +1,6 @@
 // 吼吼鯨：第一關小 BOSS（跟超夢輪替）
 BattleCharacters.add({
-  id: 'wailord', role: 'mid', order: 1, char: 'wailord', name: '吼吼鯨',
+  id: 'wailord', role: 'mid', order: 2, girth: 0.42, char: 'wailord', name: '吼吼鯨',
   hpRate: 1.12, hitRate: [1.14, 1.15], // 跟超夢比（130、22／26）：血量約 146，答錯約 25、超時約 30
   canvas: [744, 740, 180, 220], // 龐大身形，待機就會超出一般畫布
   tag: ['滿血噴水', '洩壓換氣'],
