@@ -102,7 +102,7 @@ export function measure(data, w, h) {
   if (foot < 0) return { empty: !any, solid: false };
   const xs = []; for (let y = Math.max(head, Math.round(foot - (foot - head) * 0.12)); y <= foot; y++) for (let x = 0; x < w; x++) if (solid(x, y)) xs.push(x);
   let rim = 0; for (let x = 0; x < w; x++) rim += solid(x, 0) + solid(x, h - 1); for (let y = 0; y < h; y++) rim += solid(0, y) + solid(w - 1, y);
-  return { empty: false, solid: true, foot, head, left: l, right: r, height: foot - head + 1, footX: median(xs), rim: rim / (2 * (w + h)) };
+  return { empty: false, solid: true, foot, head, left: l, right: r, height: foot - head + 1, footX: median(xs), stance: xs.reduce((a, b) => Math.min(a, b)) / 2 + xs.reduce((a, b) => Math.max(a, b)) / 2, rim: rim / (2 * (w + h)) };
 }
 
 async function readFrames(dir, s, note) {
@@ -145,7 +145,7 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
     const ref = await readFrames(dir, idle, () => {}), stand = ref.filter((f) => f.solid), base = median(stand.map((f) => f.height / f.w));
     if (!(base > 0)) throw Error(`${form.id} 的待機圖量不到身高`);
     const unit = (form.height || 255) / base; // 待機身高對到 form.height，其他動作用同一個比例
-    const homeX = median(stand.map((f) => f.footX / f.w - 0.5)) * unit, [L, T, R, B] = form.bounds || (spec.bigCanvas ? [-36, -100, 496, 396] : [0, 0, 384, 384]);
+    const homeX = median(stand.map((f) => f.stance / f.w - 0.5)) * unit, [L, T, R, B] = form.bounds || (spec.bigCanvas ? [-36, -100, 496, 396] : [0, 0, 384, 384]);
     const out = manifest[form.id] ||= {};
     for (const s of form.sheets) {
       if (!/^[a-z][a-z0-9_]*$/.test(s.name)) throw Error(`動作名稱「${s.name}」只能用小寫英文、數字和底線`);

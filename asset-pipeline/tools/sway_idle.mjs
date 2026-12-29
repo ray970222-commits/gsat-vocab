@@ -29,7 +29,7 @@ export async function sway(file, previewDir) {
   if (!fs.existsSync(srcFile)) {
     const a = path.join(REPO, 'battle_assets'), m = JSON.parse(fs.readFileSync(path.join(a, 'v8_webp/manifest.json'), 'utf8'))[c.char].idle, k = c.frame || 0;
     if (m.sway) throw Error('待機圖已經做過飄動，請先用 npm run cut 重切 idle');
-    await sharp(path.join(a, m.file)).extract({ left: (k % m.cols) * m.fw, top: Math.floor(k / m.cols) * m.fh, width: m.fw, height: m.fh }).png().toFile(srcFile);
+    await sharp(fs.readFileSync(path.join(a, m.file))).extract({ left: (k % m.cols) * m.fw, top: Math.floor(k / m.cols) * m.fh, width: m.fw, height: m.fh }).png().toFile(srcFile);
     c.origin = [m.ox, m.oy]; fs.writeFileSync(file, JSON.stringify(c, null, 2) + '\n');
   }
   const { data, info } = await sharp(srcFile).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
