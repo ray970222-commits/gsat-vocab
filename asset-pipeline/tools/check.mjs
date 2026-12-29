@@ -48,7 +48,7 @@ await step('現有角色的設定和圖沒有被改到', () => {
 const KEYS = {
   common: 'id role order lang default char name style',
   player: 'card bigCanvas forms evolve', card: 'icon tag moves trait',
-  form: 'evolved power name short sub icon burn finBar comboClass breath blend heal endure ko moves lang',
+  form: 'evolved power name short sub icon burn finBar comboClass breath blend heal endure clone ko moves lang', clone: 'char delay hits stop shot breakAt name icon line guard guardLine ready on off',
   move: 'name sheet tall vfx cast hit shock stop dash len reach burn shot boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
@@ -82,6 +82,7 @@ await step('角色設定', () => {
         if (d.power > 1.35 || d.power < 0.7) warn.push(`${a} 的 power 是 ${d.power}，超出現有角色的範圍（1～1.35）`);
         if (d.heal) { keys(d.heal, ['heal'], `${a}.heal`); if (d.heal.sheet) frame(sheet(f, d.heal.sheet, `${a}.heal`), d.heal.at, `${a}.heal`); }
         if (d.endure) { keys(d.endure, ['endure'], `${a}.endure`); if (!d.endure.marks) bad.push(`${a}.endure 少了 marks`); if (d.endure.sheet) for (const i of Object.values(d.endure.marks || {})) frame(sheet(f, d.endure.sheet, `${a}.endure`), i, `${a}.endure`); }
+        if (d.clone) { const C = d.clone, q = `${a}.clone`; keys(C, ['clone'], q); for (const s of ['idle', 'summon', 'guard', 'shatter']) sheet(C.char, s, q); for (const t of ['light', 'med', 'crit']) { const m = sheet(C.char, t, q); if (!C.hits?.[t]?.length || !(C.stop?.[t] >= 0)) bad.push(`${q} 少了 ${t} 的 hits 或 stop`); for (const i of C.hits?.[t] || []) frame(m, i, q); frame(m, C.shot?.[t], q); if (C.shot?.[t] !== undefined && !d.moves[t].shot) bad.push(`${q}：${t} 沒有飛行物可以用`); } frame(manifest[C.char]?.shatter, C.breakAt, q); for (const t of ['name', 'icon', 'line', 'guard', 'guardLine', 'ready', 'on', 'off']) if (!C[t]) bad.push(`${q} 少了 ${t}`); if (d.endure) bad.push(`${q} 不能跟 endure 一起用，特性圖示只有一個位置`); }
         if (d.ko) for (const i of Object.values(d.ko)) frame(manifest[f]?.ko, i, `${a}.ko`);
         keys(d.breath, ['breath'], `${a}.breath`); keys(d.blend, ['blend'], `${a}.blend`);
       }
@@ -103,7 +104,7 @@ await step('角色設定', () => {
 });
 
 await step('新角色有日文名稱和提示', () => {
-  const TEXT = new Set(['name', 'short', 'hint', 'line', 'tag', 'moves', 'trait', 'awaken', 'gain', 'screen', 'wake', 'wakeSub', 'bite', 'biteLine', 'slow', 'blocked', 'blockedSub', 'broken', 'brokenBoost']);
+  const TEXT = new Set(['name', 'short', 'hint', 'line', 'tag', 'moves', 'trait', 'awaken', 'gain', 'screen', 'wake', 'wakeSub', 'bite', 'biteLine', 'slow', 'blocked', 'blockedSub', 'broken', 'brokenBoost', 'guard', 'guardLine', 'ready', 'on', 'off']);
   const ja = registry('ja').list;
   const walk = (a, b, w) => { for (const [k, v] of Object.entries(a || {})) { if (k === 'lang') continue; if (typeof v === 'string') { if (TEXT.has(k) && /[\u4e00-\u9fff]/.test(v) && v === b?.[k]) bad.push(`${w}.${k} 還是中文：${v}`); } else if (Array.isArray(v)) { if (k === 'tag' && String(v) === String(b?.[k])) bad.push(`${w}.${k} 還是中文`); } else if (v && typeof v === 'object') walk(v, b?.[k], `${w}.${k}`); } };
   for (const c of fresh) { const j = ja.find((x) => x.id === c.id); if (j?.lang !== 'ja') bad.push(`${c.id} 沒寫 ja`); else walk(c, j, c.id); }

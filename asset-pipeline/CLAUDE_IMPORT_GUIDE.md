@@ -61,7 +61,7 @@
 - `vfx` 只能用 `battle_vfx.js` 裡 `ENVIRONMENT` 列出的名稱。特效不要太浮誇，不能完全蓋住被打的角色。
 - 選角卡的 `trait` 要跟實際數值一致。
 
-引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`rageRate` 半血後變強。
+引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`rageRate` 半血後變強。
 
 ### 5. 日文
 角色檔最後加 `ja: { ... }`，結構跟中文一樣，只寫要翻的欄位：角色名、招式名、`hint`、特性、選角卡、覺醒台詞、狀態標籤、`dream.text`、`veil.text`、進化台詞，以及 `lang` 以外所有會顯示的中文。
