@@ -8,6 +8,7 @@
     "job": "node asset-pipeline/tools/import_job.mjs",
     "build:characters": "node asset-pipeline/tools/build_characters.mjs",
     "cut": "node asset-pipeline/tools/cut_sheet.mjs",
+    "sway": "node asset-pipeline/tools/sway_idle.mjs",
     "hash": "node asset-pipeline/tools/update_sw.mjs",
     "sync:japanese": "node asset-pipeline/tools/sync_japanese.mjs",
     "check": "node asset-pipeline/tools/check.mjs"

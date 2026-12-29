@@ -171,7 +171,7 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
         l = Math.min(l, X); t = Math.min(t, Y); r = Math.max(r, X); b = Math.max(b, Y);
       }
       if (r < l) throw Error(`${s.name} 去背後什麼都不剩`);
-      if (lost > 40) note(`${s.name} 有 ${lost} 個像素超出畫布被裁掉，請調小 scale 或放大畫布`);
+      if (lost > 40) note(`${s.name} 有 ${lost} 個像素超出畫布被裁掉，一定要修：玩家在 spec 最外層和角色檔都加 bigCanvas: true，BOSS 加 bounds 和 canvas，飛行物調小 scale 或改 place`);
       const fw = r - l + 1, fh = b - t + 1, n = done.length, cols = Math.min(6, n), rows = Math.ceil(n / cols), sheet = Buffer.alloc(cols * fw * rows * fh * 4);
       done.forEach((f, i) => { const ox = (i % cols) * fw, oy = Math.floor(i / cols) * fh; for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) { const X = f.x + x - l, Y = f.y + y - t; if (X < 0 || Y < 0 || X >= fw || Y >= fh) continue; f.d.copy(sheet, ((oy + Y) * cols * fw + ox + X) * 4, (y * f.w + x) * 4, (y * f.w + x) * 4 + 4); } });
       const raw = { raw: { width: cols * fw, height: rows * fh, channels: 4 } }, name = `${form.id}_${s.name}.webp`;
@@ -181,7 +181,7 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
       const dur = s.dur || Array(n).fill(Math.round(1000 / (s.fps || 12)));
       if (dur.length !== n) throw Error(`${s.name} 有 ${n} 格，但 dur 寫了 ${dur.length} 個時間`);
       if (dur.some((v) => !(v > 0))) throw Error(`${s.name} 的 dur 每一格都要大於 0`);
-      out[s.name] = { file: `v8_webp/${name}`, frames: n, cols, rows, fw, fh, ox: l, oy: t, cell: 384, fps: 18, dur, ...(type === 'body' ? { mix: 0.035 } : {}), ...(type === 'shot' ? { at: [Math.round(l + fw / 2), Math.round(t + fh / 2)] } : {}), ...(type === 'boom' ? { front: 0.35 } : {}), ...(s.extra || {}) };
+      out[s.name] = { file: `v8_webp/${name}`, frames: n, cols, rows, fw, fh, ox: l, oy: t, cell: 384, fps: 18, dur, ...(type === 'body' ? { mix: 0.035 } : {}), ...(type === 'shot' ? { at: [Math.round(l + fw / 2), Math.round(t + fh / 2)] } : {}), ...(type === 'boom' ? { front: 0.35 } : {}), ...(lost > 40 ? { clipped: lost } : {}), ...(s.extra || {}) };
       console.log(`  ✓ ${form.id}/${s.name}：${n} 格 ${fw}×${fh}，${(fs.statSync(path.join(assets, 'v8_webp', name)).size / 1024).toFixed(0)} KB`);
     }
   }

@@ -63,7 +63,7 @@ const keys = (o, names, where) => { for (const k of Object.keys(o || {})) if (!n
 const sheet = (c, s, where) => { if (!manifest[c]?.[s]) bad.push(`${where} 要用的圖 ${c}/${s} 不存在`); return manifest[c]?.[s]; };
 const frame = (m, i, where) => { if (m && i !== undefined && !(Number.isInteger(i) && i >= 0 && i < m.frames)) bad.push(`${where}：第 ${i} 格超出範圍（這張圖只有 ${m.frames} 格，從 0 算）`); };
 const skill = (v, where) => { if (v && !SKILLS.has(v)) bad.push(`${where}：沒有「${v}」這個特效`); };
-const shoot = (c, mv, w) => { const m = sheet(c, mv.sheet, w); frame(m, mv.hit, w); frame(m, mv.shock, w); frame(m, mv.cast?.[0], w); if (mv.shot) { sheet(c, mv.shot[0], w); frame(m, mv.shot[1], w); frame(m, mv.shot[2], w); if (!manifest[c]?.[mv.shot[0]]?.at) bad.push(`${w}：飛行物 ${mv.shot[0]} 少了 at，spec 的 type 要寫 shot`); } if (mv.boom) sheet(c, mv.boom, w); };
+const shoot = (c, mv, w) => { const m = sheet(c, mv.sheet, w); frame(m, mv.hit, w); frame(m, mv.shock, w); frame(m, mv.cast?.[0], w); if (mv.shot) { sheet(c, mv.shot[0], w); frame(m, mv.shot[1], w); frame(m, mv.shot[2], w); if (!manifest[c]?.[mv.shot[0]]?.at) bad.push(`${w}：飛行物 ${mv.shot[0]} 少了 at，spec 的 type 要寫 shot`); } if (mv.boom) sheet(c, mv.boom, w); if (m?.dur) { const ms = m.dur.reduce((a, b) => a + b, 0); if (ms < 700) bad.push(`${w} 整個動作只有 ${ms} 毫秒，太快了（現有角色約 850～1500）`); if (m.frames < 8) warn.push(`${w} 只有 ${m.frames} 格，會比現有角色（9～36 格）卡，建議重畫成 9 格`); } };
 
 await step('角色設定', () => {
   if (all.filter((c) => c.role === 'opener').length !== 1) bad.push('第一隻 BOSS（opener）只能有一隻，要換人得先問使用者');
@@ -81,7 +81,7 @@ await step('角色設定', () => {
         for (const t of ['light', 'med', 'crit', 'fin']) { const mv = d.moves?.[t]; if (!mv) { bad.push(`${a} 少了招式 ${t}`); continue; } const b = `${a}.${t}`; keys(mv, ['move'], b); skill(mv.vfx, b); if (!mv.vfx) bad.push(`${b} 沒寫 vfx`); shoot(f, mv, b); if (t !== 'fin' && !mv.hint) bad.push(`${b} 沒寫 hint`); if (!(mv.dmg > 0)) bad.push(`${b} 的傷害算不出來`); }
         if (d.power > 1.35 || d.power < 0.7) warn.push(`${a} 的 power 是 ${d.power}，超出現有角色的範圍（1～1.35）`);
         if (d.heal) { keys(d.heal, ['heal'], `${a}.heal`); if (d.heal.sheet) frame(sheet(f, d.heal.sheet, `${a}.heal`), d.heal.at, `${a}.heal`); }
-        if (d.endure) { keys(d.endure, ['endure'], `${a}.endure`); if (!d.endure.marks) bad.push(`${a}.endure 少了 marks`); if (d.endure.sheet) for (const i of Object.values(d.endure.marks || {})) frame(sheet(f, d.endure.sheet, `${a}.endure`), i, `${a}.endure`); }
+        if (d.endure) { keys(d.endure, ['endure'], `${a}.endure`); if (!d.endure.marks) bad.push(`${a}.endure 少了 marks`); if (!(d.endure.times > 0)) bad.push(`${a}.endure.times 要大於 0`); if (d.endure.lastStand !== undefined && !(d.endure.lastStand > 1)) bad.push(`${a}.endure.lastStand 要大於 1，沒有加成就不要寫`); if (d.endure.sheet) for (const i of Object.values(d.endure.marks || {})) frame(sheet(f, d.endure.sheet, `${a}.endure`), i, `${a}.endure`); }
         if (d.ko) for (const i of Object.values(d.ko)) frame(manifest[f]?.ko, i, `${a}.ko`);
         keys(d.breath, ['breath'], `${a}.breath`); keys(d.blend, ['blend'], `${a}.blend`);
       }
@@ -116,6 +116,7 @@ await step('圖檔', async () => {
     if (!fs.existsSync(p)) { bad.push(`${w} 找不到 ${v.file}`); continue; }
     if (v.dur && v.dur.length !== v.frames) bad.push(`${w} 的 dur 數量跟格數不同`);
     if (locked.has(c)) continue;
+    if (v.clipped) bad.push(`${w} 有 ${v.clipped} 個像素被畫布切掉，請放大畫布（bigCanvas 或 bounds）後重切`);
     const i = await sharp(p).metadata(); kb += fs.statSync(p).size / 1024;
     if (i.width !== v.cols * v.fw || i.height !== v.rows * v.fh || v.cols * v.rows < v.frames) bad.push(`${w} 圖的尺寸跟 manifest 不合`);
     if (!i.hasAlpha) bad.push(`${w} 沒有透明背景`);
@@ -136,7 +137,7 @@ if (!quick) await step('現有角色的對戰行為', async () => {
 
 if (fresh.length) await step('新角色試打（中文和日文各打一輪）', async () => {
   const rep = (x, n) => Array(n).fill(x);
-  const S = { win: rep('crit', 30), slow: [...rep('light', 12), ...rep('med', 30)], lose: rep('miss', 9), late: rep('timeout', 9), bossLose: [...rep('crit', 8), 'miss', 'med', ...rep('miss', 9)], bossLate: [...rep('crit', 8), 'timeout', 'med', ...rep('timeout', 8)], rage: [...rep('crit', 11), ...rep('miss', 9)] };
+  const S = { win: rep('crit', 30), slow: [...rep('light', 12), ...rep('med', 30)], lose: rep('miss', 9), late: rep('timeout', 9), bossLose: [...rep('crit', 8), 'miss', 'med', ...rep('miss', 9)], bossLate: [...rep('crit', 8), 'timeout', 'med', ...rep('timeout', 8)], rage: [...rep('crit', 11), ...rep('miss', 9)], brink: [...rep('crit', 3), ...rep('miss', 6), 'med', 'light', 'med', 'med', ...rep('miss', 2), 'med', 'crit', ...rep('miss', 9)] };
   for (const c of fresh) {
     const seen = new Set(); let n = 0;
     const pairs = c.role === 'player' ? all.filter((b) => b.role === 'final').map((b) => [c.id, b.id]) : [...new Set([...OLD_FIGHTERS, ...fresh.filter((x) => x.role === 'player').map((x) => x.id)])].map((f) => [f, c.id]);
