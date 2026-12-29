@@ -606,6 +606,10 @@
       this.asking = [kind, onTimeout]; // 這一題還沒答，切走再回來要接著倒數
       this.stopTimer();
       if (!this.prefs.enabled || !this.state) return;
+      if (this.between && this._evolveBusy()) { // 很快就按下一題：先把進化看完，倒數先不走
+        this.state.waitFinal = true; this.ratio = 1; this._updateTimerUI(this.timeLimitFor(kind), 1);
+        this._later(() => this.startQuestionTimer(kind, onTimeout), 200); return;
+      }
       if (this.between) {
         this._clearTimers(); this._enterFinal(); this.ratio = 1; this._updateTimerUI(this.timeLimitFor(kind), 1);
         this._later(() => this.startQuestionTimer(kind, onTimeout), 1500); return;
@@ -657,6 +661,20 @@
       arena?.querySelectorAll('.bm-ko').forEach((e) => e.remove());
       arena?.classList.remove('finisher-p', 'finisher-m', 'mega-cin');
       this.evolving?.();
+      // 該進化但動畫還沒開始就換題：直接換成進化型態，不讓這次進化消失
+      const st = this.state, G = st?.megaDue && !st.megaDone && MEGA[st.fighter];
+      if (G) {
+        Object.assign(st, { megaDone: true, megaPending: false, fighter: G.to });
+        st.pHp = Math.min(maxHp(st), st.pHp + 20);
+        this.pSprite?.setChar(G.to); this.pSprite?.play('idle', { loop: true });
+        this._banner(G.line, G.bar); this._updateUI();
+      }
+      if (st) st.megaDue = 0;
+    }
+    // 正要進化或進化中；超過 7 秒就不等了，避免卡住
+    _evolveBusy() {
+      const st = this.state, t = performance.now();
+      return !!(st && ((st.megaDue && t - st.megaDue < 7000) || (st.megaPending && t - (st.evoAt || 0) < 7000)));
     }
 
     _pop(xPct, yPct, numText, label, cls) {
@@ -740,7 +758,8 @@
       const st = this.state;
       const G = MEGA[st?.fighter];
       if (!G || st.megaDone) return;
-      st.megaDone = true; st.megaPending = true;
+      st.megaDone = true; st.megaPending = true; st.megaDue = 0; st.evoAt = performance.now();
+      document.querySelectorAll('#bmArena .bm-ko').forEach((e) => e.remove());
       const arena = document.getElementById('bmArena'), lf = document.getElementById('bmLeftF');
       if (G.flash) SFX.charge(); else SFX.mega();
       this._banner(G.line, G.bar);
@@ -806,7 +825,8 @@
         if (toRage) st.rage = true;
         st.mHp = Math.max(0, st.mHp - dmg);
         st.lastMove = mv.name;
-        const willMega = (MEGA[st.fighter] && !st.megaDone && st.combo >= MEGA_COMBO && !isFinisher);
+        const willMega = (MEGA[st.fighter] && !st.megaDone && st.combo >= MEGA_COMBO && !(isFinisher && st.stage === 2)); // 打倒超夢那一擊剛好湊滿 3 連擊，也要進化
+        if (willMega) st.megaDue = performance.now();
 
         this._banner(`${isFinisher ? '⚡ ' : ''}${f.short || f.name}使出「${mv.name}」！${tier === 'crit' && !isFinisher ? '會心一擊！' : ''}`, isFinisher ? (st.fighter === 'megax' ? 'fin-blue' : 'fin') : '');
         if (isFinisher) arena.classList.add('finisher-p');
@@ -826,7 +846,11 @@
           if (isFinisher) {
             this.mSprite?.play('ko', { holdLast: true });
             this._koStamp(st.stage === 2 ? 'VICTORY!' : 'K.O.!!');
-            if (st.stage === 1) this._later(() => this._enterFinal(), 2500);
+            if (st.stage === 1) {
+              // 要進化的話，等進化播完最終 BOSS 才登場
+              const go = () => { if (st.waitFinal) return; if (this._evolveBusy()) this._later(go, 200); else this._enterFinal(); };
+              this._later(go, 2500);
+            }
           } else if (blocked) {
             // 偽裝還在，謎擬Q 沒事
           } else if (veil) {
