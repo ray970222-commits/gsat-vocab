@@ -46,9 +46,10 @@ export function chroma(data, w, h, key, clip = [0.06, 0.94], glow = 0) {
     for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(p[c]); data[i * 4 + 3] = Math.round(a * 255);
   }
   if (soft) for (let i = 0; i < n; i++) if (soft[i]) { // 光暈：從背景色往這個顏色一直延伸到最鮮豔的地方，就是光暈原本的顏色
-    const d = [0, 1, 2].map((c) => src[i * 4 + c] - key[c]); let t = 1e9;
+    const d = [0, 1, 2].map((c) => { const v = src[i * 4 + c] - key[c]; return (hi.includes(c) ? v > 0 : v < 0 && key[c] < 24) ? 0 : v; }); let t = 1e9; // 幕布本身的雜色（更綠一點、黑一點）不是光，不算
     d.forEach((v, c) => { if (v > 0.5) t = Math.min(t, (255 - key[c]) / v); else if (v < -0.5) t = Math.min(t, key[c] / -v); });
     const a = t > 50 ? 0 : 1 / Math.max(1, t); for (let c = 0; c < 3; c++) data[i * 4 + c] = a ? Math.round(clamp(key[c] + d[c] / a, 0, 255)) : 0;
+    { const m = Math.max(...lo.map((c) => data[i * 4 + c])); for (const c of hi) data[i * 4 + c] = Math.min(data[i * 4 + c], m); } // 光暈和煙霧不留幕布的顏色
     data[i * 4 + 3] = Math.round(clamp((a - 0.03) / 0.97, 0, 1) * src[i * 4 + 3]);
   }
   if (soft) { // 身體和光暈交界的細邊：看這一點身體佔幾成，用兩邊的顏色重新混合，才不會留一圈背景色
@@ -120,6 +121,8 @@ async function readFrames(dir, s, note) {
       if (bg.mode === 'chroma') chroma(d, w, h, bg.key, s.clip, s.glow); else if (bg.mode === 'white') white(d, w, h, s.tolerance, (s.holes || []).filter((q) => q[0] === k).map((q) => q.slice(1)));
       for (const [q, x, y, X, Y] of s.erase || []) if (q === k) for (let v = Math.round(y * h); v < Y * h; v++) for (let u = Math.round(x * w); u < X * w; u++) d[(v * w + u) * 4 + 3] = 0; // 隔壁格光暈漏過來的地方
       for (const [q, part] of s.fadeLeft || []) if (q === k) for (let v = 0; v < h; v++) for (let u = 0; u < part * w; u++) { const t = u / (part * w); d[(v * w + u) * 4 + 3] *= t * t * (3 - 2 * t); } // 光束頂到左邊格線：慢慢變淡，不留一刀切邊
+      for (const [q, ...m] of s.feather || []) if (q === k) for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { let e = 1; [u / w, v / h, 1 - (u + 1) / w, 1 - (v + 1) / h].forEach((x, z) => { if (m[z] && x < m[z]) { const t = x / m[z]; e *= t * t * (3 - 2 * t); } }); d[(v * w + u) * 4 + 3] *= e; } // 光芒頂到格線：[第幾格, 左, 上, 右, 下] 各留多寬慢慢變淡
+      if (s.despill && bg.key) { const g = [0, 1, 2].filter((c) => bg.key[c] > Math.max(...bg.key) * 0.6), o = [0, 1, 2].filter((c) => !g.includes(c)); for (let i = 0; i < w * h; i++) { const m = Math.max(...o.map((c) => d[i * 4 + c])); for (const c of g) d[i * 4 + c] = Math.min(d[i * 4 + c], m); } } // 整張圖都不留幕布的顏色，角色身上沒有這個顏色才能用
       dust(d, w, h, s.dust ?? Math.round(w * h * 0.00012));
       frames.push({ d, w, h, ...measure(d, w, h) });
     }
@@ -156,7 +159,7 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
       const type = s.type || 'body', list = await readFrames(dir, s, note), air = new Set(s.air || []);
       const ground = median(list.filter((f, i) => f.solid && !air.has(i)).map((f) => f.foot / f.w)), done = [];
       for (const [i, f] of list.entries()) {
-        const z = unit * (s.scale || 1) / f.w, w = Math.max(1, Math.round(f.w * z)), h = Math.max(1, Math.round(f.h * z));
+        const z = unit * (s.scale || 1) * (s.zoom?.[i] || 1) / f.w, w = Math.max(1, Math.round(f.w * z)), h = Math.max(1, Math.round(f.h * z));
         const d = await sharp(f.d, { raw: { width: f.w, height: f.h, channels: 4 } }).resize(w, h, { fit: 'fill', kernel: 'lanczos3' }).raw().toBuffer();
         let x, y;
         if (type === 'body') {

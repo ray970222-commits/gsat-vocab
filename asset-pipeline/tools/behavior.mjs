@@ -54,9 +54,9 @@ export function load(world, assets) {
   return world.win.battleQuiz;
 }
 
-// first：第一關對手，預設固定超夢，之後新增小 BOSS 也不會影響基準
-export async function battle(assets, { fighter, boss, first = 'mewtwo', kind = 'mean', steps, gap = 3200, seed = 1, images = true, remount = 0, instant = false, tabs = false, next = false, lang }) {
-  const world = createWorld({ manifest: fs.readFileSync(path.join(assets, 'v8_webp/manifest.json'), 'utf8'), search: `?boss=${boss}&first=${first}`, seed, images });
+// first：第一關對手，預設固定超夢，之後新增小 BOSS 也不會影響基準。evo：伊布預設固定進化成仙子伊布
+export async function battle(assets, { fighter, boss, first = 'mewtwo', kind = 'mean', steps, gap = 3200, seed = 1, images = true, remount = 0, instant = false, tabs = false, next = false, lang, evo = 'sylveon' }) {
+  const world = createWorld({ manifest: fs.readFileSync(path.join(assets, 'v8_webp/manifest.json'), 'utf8'), search: `?boss=${boss}&first=${first}&evo=${evo}`, seed, images });
   if (lang) world.win.BATTLE_LANG = lang;
   const bq = load(world, assets), { win, body, log, say, advance } = world;
   await world.flush();

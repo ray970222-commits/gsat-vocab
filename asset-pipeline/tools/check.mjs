@@ -48,7 +48,7 @@ await step('現有角色的設定和圖沒有被改到', () => {
 const KEYS = {
   common: 'id role order lang default char name style',
   player: 'card bigCanvas forms evolve', card: 'icon tag moves trait',
-  form: 'evolved power name short sub icon burn finBar comboClass breath blend heal endure clone ko moves lang', clone: 'char delay hits stop shot breakAt name icon line guard guardLine ready on off',
+  form: 'evolved power name short sub icon burn finBar comboClass breath blend heal endure clone shelter ko moves lang', shelter: 'cut below rate name icon sheet at on off', clone: 'char delay hits stop shot breakAt name icon line guard guardLine ready on off',
   move: 'name sheet tall vfx cast hit shock stop dash len reach burn shot land boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at mote', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
@@ -68,7 +68,25 @@ const frame = (m, i, where) => { if (m && i !== undefined && !(Number.isInteger(
 const skill = (v, where) => { if (v && !SKILLS.has(v)) bad.push(`${where}：沒有「${v}」這個特效`); };
 const shoot = (c, mv, w) => { const m = sheet(c, mv.sheet, w); frame(m, mv.hit, w); frame(m, mv.shock, w); frame(m, mv.cast?.[0], w); if (mv.shot) { sheet(c, mv.shot[0], w); frame(m, mv.shot[1], w); frame(m, mv.shot[2], w); if (!manifest[c]?.[mv.shot[0]]?.at) bad.push(`${w}：飛行物 ${mv.shot[0]} 少了 at，spec 的 type 要寫 shot`); } if (mv.boom) sheet(c, mv.boom, w); if (m?.dur) { const ms = m.dur.reduce((a, b) => a + b, 0); if (ms < 700) bad.push(`${w} 整個動作只有 ${ms} 毫秒，太快了（現有角色約 850～1500）`); if (m.frames < 8) warn.push(`${w} 只有 ${m.frames} 格，會比現有角色（9～36 格）卡，建議重畫成 9 格`); } };
 
+const checkForm = (w, f, d) => {
+  const a = `${w}.${f}`; keys(d, ['form'], a); for (const s of PLAYER_SHEETS) sheet(f, s, a);
+  for (const t of ['light', 'med', 'crit', 'fin']) { const mv = d.moves?.[t]; if (!mv) { bad.push(`${a} 少了招式 ${t}`); continue; } const b = `${a}.${t}`; keys(mv, ['move'], b); skill(mv.vfx, b); if (!mv.vfx) bad.push(`${b} 沒寫 vfx`); shoot(f, mv, b); if (t !== 'fin' && !mv.hint) bad.push(`${b} 沒寫 hint`); if (!(mv.dmg > 0)) bad.push(`${b} 的傷害算不出來`); }
+  if (d.power > 1.35 || d.power < 0.7) warn.push(`${a} 的 power 是 ${d.power}，超出現有角色的範圍（1～1.35）`);
+  if (d.heal) { keys(d.heal, ['heal'], `${a}.heal`); if (d.heal.sheet) frame(sheet(f, d.heal.sheet, `${a}.heal`), d.heal.at, `${a}.heal`); }
+  if (d.endure) { keys(d.endure, ['endure'], `${a}.endure`); if (!d.endure.marks) bad.push(`${a}.endure 少了 marks`); if (!(d.endure.times > 0)) bad.push(`${a}.endure.times 要大於 0`); if (d.endure.lastStand !== undefined && !(d.endure.lastStand > 1)) bad.push(`${a}.endure.lastStand 要大於 1，沒有加成就不要寫`); if (d.endure.sheet) for (const i of Object.values(d.endure.marks || {})) frame(sheet(f, d.endure.sheet, `${a}.endure`), i, `${a}.endure`); }
+  if (d.clone) { const C = d.clone, q = `${a}.clone`; keys(C, ['clone'], q); for (const s of ['idle', 'summon', 'guard', 'shatter']) sheet(C.char, s, q); for (const t of ['light', 'med', 'crit']) { const m = sheet(C.char, t, q); if (!C.hits?.[t]?.length || !(C.stop?.[t] >= 0)) bad.push(`${q} 少了 ${t} 的 hits 或 stop`); for (const i of C.hits?.[t] || []) frame(m, i, q); frame(m, C.shot?.[t], q); if (C.shot?.[t] !== undefined && !d.moves[t].shot) bad.push(`${q}：${t} 沒有飛行物可以用`); } frame(manifest[C.char]?.shatter, C.breakAt, q); for (const t of ['name', 'icon', 'line', 'guard', 'guardLine', 'ready', 'on', 'off']) if (!C[t]) bad.push(`${q} 少了 ${t}`); if (d.endure) bad.push(`${q} 不能跟 endure 一起用，特性圖示只有一個位置`); }
+  if (d.ko) for (const i of Object.values(d.ko)) frame(manifest[f]?.ko, i, `${a}.ko`);
+  keys(d.breath, ['breath'], `${a}.breath`); keys(d.blend, ['blend'], `${a}.blend`);
+  if (d.shelter) { const S = d.shelter, q = `${a}.shelter`; keys(S, ['shelter'], q); frame(sheet(f, S.sheet, q), S.at, q); for (const k of ['cut', 'below', 'rate']) if (!(S[k] > 0 && S[k] < 1)) bad.push(`${q}.${k} 要在 0 和 1 之間`); for (const k of ['name', 'icon', 'on', 'off']) if (!S[k]) bad.push(`${q} 少了 ${k}`); if (d.endure || d.clone || d.heal) bad.push(`${q} 不能跟 heal、endure、clone 一起用`); }
+};
+const checkEvolve = (c, w, e) => {
+  const from = e.from || c.id; keys(e, ['evolve'], `${w}.evolve`); if (!c.forms[e.to]?.evolved) bad.push(`${w}.evolve.to 指到的型態不存在，或少了 evolved: true`); frame(sheet(from, e.sheet, `${w}.evolve`), e.flash, `${w}.evolve`); if (e.pre) sheet(from, e.pre, `${w}.evolve`); skill(e.skill, `${w}.evolve`);
+};
+// 現有角色後來多出來的進化（addEvolution），例如伊布 → 月亮伊布
+const alts = all.flatMap((c) => (c.alts || []).slice(1).map((e) => ({ c, e, f: c.forms[e.to] })));
+
 await step('角色設定', () => {
+  for (const { c, e, f } of alts) { checkForm(c.id, e.to, f); checkEvolve(c, c.id, e); }
   if (all.filter((c) => c.role === 'opener').length !== 1) bad.push('opener 是超夢專用，只能有一隻。第一關小 BOSS 要寫 mid');
   const ids = [...all.map((c) => c.id), ...all.flatMap((c) => Object.keys(c.forms || {}).filter((f) => f !== c.id)), ...all.filter((c) => c.char && c.char !== c.id).map((c) => c.char)];
   for (const id of new Set(ids)) if (ids.indexOf(id) !== ids.lastIndexOf(id)) bad.push(`代號「${id}」重複`);
@@ -79,17 +97,8 @@ await step('角色設定', () => {
     if (c.role === 'player') {
       keys(c, ['common', 'player'], w); keys(c.card, ['card'], `${w}.card`);
       if (!c.forms?.[c.id]) { bad.push(`${w} 少了同名的基本型態`); continue; }
-      for (const [f, d] of Object.entries(c.forms)) {
-        const a = `${w}.${f}`; keys(d, ['form'], a); for (const s of PLAYER_SHEETS) sheet(f, s, a);
-        for (const t of ['light', 'med', 'crit', 'fin']) { const mv = d.moves?.[t]; if (!mv) { bad.push(`${a} 少了招式 ${t}`); continue; } const b = `${a}.${t}`; keys(mv, ['move'], b); skill(mv.vfx, b); if (!mv.vfx) bad.push(`${b} 沒寫 vfx`); shoot(f, mv, b); if (t !== 'fin' && !mv.hint) bad.push(`${b} 沒寫 hint`); if (!(mv.dmg > 0)) bad.push(`${b} 的傷害算不出來`); }
-        if (d.power > 1.35 || d.power < 0.7) warn.push(`${a} 的 power 是 ${d.power}，超出現有角色的範圍（1～1.35）`);
-        if (d.heal) { keys(d.heal, ['heal'], `${a}.heal`); if (d.heal.sheet) frame(sheet(f, d.heal.sheet, `${a}.heal`), d.heal.at, `${a}.heal`); }
-        if (d.endure) { keys(d.endure, ['endure'], `${a}.endure`); if (!d.endure.marks) bad.push(`${a}.endure 少了 marks`); if (!(d.endure.times > 0)) bad.push(`${a}.endure.times 要大於 0`); if (d.endure.lastStand !== undefined && !(d.endure.lastStand > 1)) bad.push(`${a}.endure.lastStand 要大於 1，沒有加成就不要寫`); if (d.endure.sheet) for (const i of Object.values(d.endure.marks || {})) frame(sheet(f, d.endure.sheet, `${a}.endure`), i, `${a}.endure`); }
-        if (d.clone) { const C = d.clone, q = `${a}.clone`; keys(C, ['clone'], q); for (const s of ['idle', 'summon', 'guard', 'shatter']) sheet(C.char, s, q); for (const t of ['light', 'med', 'crit']) { const m = sheet(C.char, t, q); if (!C.hits?.[t]?.length || !(C.stop?.[t] >= 0)) bad.push(`${q} 少了 ${t} 的 hits 或 stop`); for (const i of C.hits?.[t] || []) frame(m, i, q); frame(m, C.shot?.[t], q); if (C.shot?.[t] !== undefined && !d.moves[t].shot) bad.push(`${q}：${t} 沒有飛行物可以用`); } frame(manifest[C.char]?.shatter, C.breakAt, q); for (const t of ['name', 'icon', 'line', 'guard', 'guardLine', 'ready', 'on', 'off']) if (!C[t]) bad.push(`${q} 少了 ${t}`); if (d.endure) bad.push(`${q} 不能跟 endure 一起用，特性圖示只有一個位置`); }
-        if (d.ko) for (const i of Object.values(d.ko)) frame(manifest[f]?.ko, i, `${a}.ko`);
-        keys(d.breath, ['breath'], `${a}.breath`); keys(d.blend, ['blend'], `${a}.blend`);
-      }
-      if (c.evolve) { const e = c.evolve, from = e.from || c.id; keys(e, ['evolve'], `${w}.evolve`); if (!c.forms[e.to]?.evolved) bad.push(`${w}.evolve.to 指到的型態不存在，或少了 evolved: true`); frame(sheet(from, e.sheet, `${w}.evolve`), e.flash, `${w}.evolve`); if (e.pre) sheet(from, e.pre, `${w}.evolve`); skill(e.skill, `${w}.evolve`); }
+      for (const [f, d] of Object.entries(c.forms)) checkForm(w, f, d);
+      if (c.evolve) checkEvolve(c, w, c.evolve);
     } else if (c.role === 'final') {
       keys(c, ['common', 'final'], w); if (!c.char) { bad.push(`${w} 沒寫 char`); continue; }
       for (const s of FINAL_SHEETS) sheet(c.char, s, w);
@@ -134,6 +143,7 @@ await step('新角色有日文名稱和提示', () => {
   const ja = registry('ja').list;
   const walk = (a, b, w) => { for (const [k, v] of Object.entries(a || {})) { if (k === 'lang') continue; if (typeof v === 'string') { if (TEXT.has(k) && /[\u4e00-\u9fff]/.test(v) && v === b?.[k]) bad.push(`${w}.${k} 還是中文：${v}`); } else if (Array.isArray(v)) { if (k === 'tag' && String(v) === String(b?.[k])) bad.push(`${w}.${k} 還是中文`); } else if (v && typeof v === 'object') walk(v, b?.[k], `${w}.${k}`); } };
   for (const c of fresh) { const j = ja.find((x) => x.id === c.id); if (j?.lang !== 'ja') bad.push(`${c.id} 沒寫 ja`); else walk(c, j, c.id); }
+  for (const { c, e, f } of alts) { const j = ja.find((x) => x.id === c.id), k = j.alts.find((x) => x.to === e.to); if (j.forms[e.to].lang !== 'ja') bad.push(`${e.to} 沒寫 ja`); else { walk(f, j.forms[e.to], e.to); walk(e, k, `${e.to}.evolve`); } }
 });
 
 await step('圖檔', async () => {
@@ -162,16 +172,16 @@ if (!quick) await step('現有角色的對戰行為', async () => {
   return `${r.scenes} 個場景、${r.events} 筆動作`;
 });
 
-if (fresh.length) await step('新角色試打（中文和日文各打一輪）', async () => {
+if (fresh.length + alts.length) await step('新角色試打（中文和日文各打一輪）', async () => {
   const rep = (x, n) => Array(n).fill(x);
   const S = { win: rep('crit', 30), slow: [...rep('light', 12), ...rep('med', 30)], lose: rep('miss', 9), late: rep('timeout', 9), bossLose: [...rep('crit', 8), 'miss', 'med', ...rep('miss', 9)], bossLate: [...rep('crit', 8), 'timeout', 'med', ...rep('timeout', 8)], rage: [...rep('crit', 11), ...rep('miss', 9)], brink: [...rep('crit', 3), ...rep('miss', 6), 'med', 'light', 'med', 'med', ...rep('miss', 2), 'med', 'crit', ...rep('miss', 9)] };
-  for (const c of fresh) {
+  for (const { c, evo } of [...fresh.map((x) => ({ c: x })), ...alts.map((x) => ({ c: x.c, evo: x.e.to }))]) {
     const seen = new Set(), lead = c.role === 'mid'; let n = 0;
     const plays = lead ? { ...S, nap: [...rep('crit', 3), 'miss', ...rep('crit', 20)], napLate: [...rep('crit', 3), 'timeout', ...rep('med', 30)], napSlow: [...rep('med', 4), ...rep('light', 3), ...rep('crit', 20)], half: [...rep('crit', 3), ...rep('miss', 9)] } : S;
     const pairs = c.role === 'player' ? [...all.filter((b) => b.role === 'final').map((b) => [c.id, b.id]), ...all.filter((b) => b.role === 'mid').map((b) => [c.id, 'mimikyu', b.id])] : [...new Set([...OLD_FIGHTERS, ...fresh.filter((x) => x.role === 'player').map((x) => x.id)])].map((f) => (lead ? [f, 'mimikyu', c.id] : [f, c.id]));
     for (const [fighter, boss, first] of pairs) for (const lang of ['zh', 'ja']) for (const [name, steps] of Object.entries(plays)) for (const seed of c.role !== 'player' && /[Ll]ose|rage|nap|half/.test(name) ? [1, 2, 3, 4] : [1]) {
       const w = `${fighter} 對 ${first ? first + '、' : ''}${boss}（${name}、${lang}）`; n++;
-      const { log, end } = await battle(ASSETS, { fighter, boss, first, steps, lang, seed, gap: 2600 });
+      const { log, end } = await battle(ASSETS, { fighter, boss, first, steps, lang, seed, gap: 2600, ...(evo && { evo }) });
       const junk = log.find((l) => / (html|text|insert|aria-label)=/.test(l) && /undefined|NaN|\[object|\{n\}/.test(l)) || log.find((l) => /(draw|style).*NaN/.test(l));
       if (junk) bad.push(`${w} 畫面出現壞掉的內容：${junk.slice(0, 200)}`);
       if (!end.ended) bad.push(`${w} 打完 ${end.questions} 題還沒分出勝負`);
@@ -179,9 +189,9 @@ if (fresh.length) await step('新角色試打（中文和日文各打一輪）',
       if (end.ended && (name === 'win' ? !/勝利/.test(end.headline) : /^(lose|late)$/.test(name) && /勝利/.test(end.headline))) bad.push(`${w} 結果不合理：${end.headline}`);
       for (const l of log) { const m = l.match(/使出「(.+?)」| の (.+?)！/); if (m) seen.add(m[1] || m[2]); }
     }
-    const names = c.role === 'player' ? Object.values(c.forms).flatMap((f) => Object.values(f.moves).map((m) => m.name)) : Object.values(c.moves).map((m) => m.name);
+    const names = c.role === 'player' ? Object.values(evo ? { evo: c.forms[evo] } : c.forms).flatMap((f) => Object.values(f.moves).map((m) => m.name)) : Object.values(c.moves).map((m) => m.name);
     for (const m of names) if (!seen.has(m)) warn.push(`${c.id} 的「${m}」在試打裡沒有出現過，請另外確認`);
-    console.log(`    ${c.id} 試打 ${n} 場`);
+    console.log(`    ${evo || c.id} 試打 ${n} 場`);
   }
 });
 

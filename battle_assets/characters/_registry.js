@@ -19,15 +19,17 @@
   const merge = (a, b) => { const o = { ...a }; for (const k of Object.keys(b)) o[k] = plain(o[k]) && plain(b[k]) ? merge(o[k], b[k]) : b[k]; return o; };
   const list = [];
 
+  const ready = (f, lang) => {
+    f.lang = lang;
+    const base = RULES.damage[f.evolved ? 'evolved' : 'base'];
+    for (const [tier, mv] of Object.entries(f.moves)) mv.dmg = Math.round(base[tier] * (f.power || 1));
+  };
+
   function add({ ja, ...raw }) {
     const lang = LANG === 'ja' && ja ? 'ja' : 'zh', c = lang === 'ja' ? merge(raw, ja) : raw;
     c.lang = lang;
     if (c.role === 'player') {
-      for (const f of Object.values(c.forms)) {
-        f.lang = lang;
-        const base = RULES.damage[f.evolved ? 'evolved' : 'base'];
-        for (const [tier, mv] of Object.entries(f.moves)) mv.dmg = Math.round(base[tier] * (f.power || 1));
-      }
+      for (const f of Object.values(c.forms)) ready(f, lang);
     }
     if (c.role === 'final') {
       const R = RULES.final, k = c.hitRate || 1;
@@ -41,5 +43,11 @@
     }
     list.push(c); list.sort((a, b) => a.order - b.order);
   }
-  window.BattleCharacters = { RULES, LANG, list, add };
+  // 同一隻角色的另一種進化，例如伊布 → 月亮伊布。每一場開打時從全部進化裡隨機選一種（alts），機率相同
+  function addEvolution(id, { ja, ...raw }) {
+    const c = list.find((x) => x.id === id), lang = LANG === 'ja' && ja ? 'ja' : 'zh', { form, evolve } = lang === 'ja' ? merge(raw, ja) : raw;
+    ready(form, lang);
+    c.forms[evolve.to] = form; (c.alts ||= [c.evolve]).push(evolve);
+  }
+  window.BattleCharacters = { RULES, LANG, list, add, addEvolution };
 })();

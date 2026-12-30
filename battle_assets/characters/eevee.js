@@ -2,7 +2,7 @@
 // shot＝[圖, 第幾格射出, 第幾格飛到]；shock＝打中那一格（震動、卡幀）；hit＝扣血那一格；burn:false＝敵人身上不要有燒灼效果
 BattleCharacters.add({
   id: 'eevee', role: 'player', order: 3,
-  card: { icon: '🦊', tag: '3 連擊進化仙子伊布', moves: '撞擊・影子球・高速星星｜3 連擊進化成仙子伊布！', trait: '特性（進化後）：落花回血，每次答對都會回血' },
+  card: { icon: '🦊', tag: '3 連擊進化：未知', moves: '撞擊・影子球・高速星星｜3 連擊會進化，進化成誰？未知！', trait: '特性（進化後）：未知' },
   bigCanvas: true,
   forms: {
     eevee: {
