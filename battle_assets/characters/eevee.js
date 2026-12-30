@@ -22,10 +22,10 @@ BattleCharacters.add({
       // 落花回血：快、中、慢答對時回復最大血量的比例；at＝動畫第幾格把血加上去
       heal: { crit: 0.08, med: 0.05, light: 0.03, name: '落花回血', sheet: 'heal', at: 9 },
       moves: {
-        light: { name: '優雅緞帶輕拂', sheet: 'swipe', vfx: 'ribbon_pop', cast: [5, 700], hit: 6, dash: [120, 330, 505, 850], len: 1265, reach: 0.42, burn: false, pop: 'fairy', hint: '🎀 優雅緞帶輕拂' },
-        med:   { name: '月亮之力・月華星落', sheet: 'moon', vfx: 'moon_pop', cast: [10, 850], hit: 11, shock: 10, stop: 0.05, shot: ['orb', 7, 10], boom: 'moon_boom', burn: false, pop: 'fairy', hint: '🌙 月亮之力！' },
-        crit:  { name: '妖精落花風暴・華麗緞帶舞', sheet: 'petal', vfx: 'petal_pop', cast: [10, 900], hit: 11, shock: 10, stop: 0.055, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, pop: 'fairy', hint: '🌸 妖精落花風暴！' },
-        fin:   { name: '極光花海・妖精落花風暴', sheet: 'petal', vfx: 'petal_pop', cast: [10, 1200], hit: 11, shock: 10, stop: 0.06, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, pop: 'fairy fin' },
+        light: { name: '優雅緞帶輕拂', sheet: 'swipe', aura: ['petal_drift', 1700], vfx: 'ribbon_pop', cast: [5, 700], hit: 6, dash: [120, 330, 505, 850], len: 1265, reach: 0.42, burn: false, pop: 'fairy', hint: '🎀 優雅緞帶輕拂' },
+        med:   { name: '月亮之力・月華星落', sheet: 'moon', aura: ['petal_drift', 1900], vfx: 'moon_pop', cast: [10, 850], hit: 11, shock: 10, stop: 0.05, shot: ['orb', 7, 10], boom: 'moon_boom', burn: false, pop: 'fairy', hint: '🌙 月亮之力！' },
+        crit:  { name: '妖精落花風暴・華麗緞帶舞', sheet: 'petal', aura: ['petal_storm', 2300], vfx: 'petal_pop', cast: [10, 900], hit: 11, shock: 10, stop: 0.055, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, pop: 'fairy', hint: '🌸 妖精落花風暴！' },
+        fin:   { name: '極光花海・妖精落花風暴', sheet: 'petal', aura: ['petal_sea', 2700], vfx: 'petal_pop', cast: [10, 1200], hit: 11, shock: 10, stop: 0.06, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, pop: 'fairy fin' },
       },
     },
   },

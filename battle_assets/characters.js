@@ -130,10 +130,10 @@ BattleCharacters.add({
       // 落花回血：快、中、慢答對時回復最大血量的比例；at＝動畫第幾格把血加上去
       heal: { crit: 0.08, med: 0.05, light: 0.03, name: '落花回血', sheet: 'heal', at: 9 },
       moves: {
-        light: { name: '優雅緞帶輕拂', sheet: 'swipe', vfx: 'ribbon_pop', cast: [5, 700], hit: 6, dash: [120, 330, 505, 850], len: 1265, reach: 0.42, burn: false, pop: 'fairy', hint: '🎀 優雅緞帶輕拂' },
-        med:   { name: '月亮之力・月華星落', sheet: 'moon', vfx: 'moon_pop', cast: [10, 850], hit: 11, shock: 10, stop: 0.05, shot: ['orb', 7, 10], boom: 'moon_boom', burn: false, pop: 'fairy', hint: '🌙 月亮之力！' },
-        crit:  { name: '妖精落花風暴・華麗緞帶舞', sheet: 'petal', vfx: 'petal_pop', cast: [10, 900], hit: 11, shock: 10, stop: 0.055, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, pop: 'fairy', hint: '🌸 妖精落花風暴！' },
-        fin:   { name: '極光花海・妖精落花風暴', sheet: 'petal', vfx: 'petal_pop', cast: [10, 1200], hit: 11, shock: 10, stop: 0.06, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, pop: 'fairy fin' },
+        light: { name: '優雅緞帶輕拂', sheet: 'swipe', aura: ['petal_drift', 1700], vfx: 'ribbon_pop', cast: [5, 700], hit: 6, dash: [120, 330, 505, 850], len: 1265, reach: 0.42, burn: false, pop: 'fairy', hint: '🎀 優雅緞帶輕拂' },
+        med:   { name: '月亮之力・月華星落', sheet: 'moon', aura: ['petal_drift', 1900], vfx: 'moon_pop', cast: [10, 850], hit: 11, shock: 10, stop: 0.05, shot: ['orb', 7, 10], boom: 'moon_boom', burn: false, pop: 'fairy', hint: '🌙 月亮之力！' },
+        crit:  { name: '妖精落花風暴・華麗緞帶舞', sheet: 'petal', aura: ['petal_storm', 2300], vfx: 'petal_pop', cast: [10, 900], hit: 11, shock: 10, stop: 0.055, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, pop: 'fairy', hint: '🌸 妖精落花風暴！' },
+        fin:   { name: '極光花海・妖精落花風暴', sheet: 'petal', aura: ['petal_sea', 2700], vfx: 'petal_pop', cast: [10, 1200], hit: 11, shock: 10, stop: 0.06, shot: ['flow', 8, 10], boom: 'petal_boom', burn: false, pop: 'fairy fin' },
       },
     },
   },
@@ -411,10 +411,10 @@ BattleCharacters.addEvolution('eevee', {
     // 月光守護：BOSS 的攻擊少 cut；每隻 BOSS 第一次被打到 below 以下時，回復最大血量的 rate；at＝動畫第幾格把血加上去
     shelter: { cut: 0.2, below: 0.5, rate: 0.15, name: '月光守護', icon: '🌙', sheet: 'trait', at: 4, on: '月光守護：受到的傷害減少 20%，血量低於一半時會回復一次', off: '月光守護：受到的傷害減少 20%，這場的回復已用完' },
     moves: {
-      light: { name: '大聲咆哮', sheet: 'light', vfx: 'roar_pop', cast: [4, 700], hit: 4, stop: 0.045, burn: false, pop: 'moon', hint: '🌑 大聲咆哮' },
-      med:   { name: '惡之波動', sheet: 'med', vfx: 'shadow_pop', cast: [6, 800], hit: 6, shock: 6, stop: 0.05, shot: ['shot_pulse', 4, 6], land: [212, 226], boom: 'boom_pulse', burn: 'shadow', pop: 'moon', hint: '🟣 惡之波動！' },
-      crit:  { name: '欺詐', sheet: 'crit', vfx: 'moon_pop', cast: [4, 620], hit: 4, stop: 0.06, dash: [250, 440, 800, 1060], len: 1300, reach: 0.5, burn: 'shadow', pop: 'moon', hint: '🌙 欺詐！' },
-      fin:   { name: '月蝕終結・欺詐', sheet: 'crit', vfx: 'moon_pop', cast: [4, 800], hit: 4, stop: 0.07, dash: [250, 440, 810, 1070], len: 1310, reach: 0.5, burn: 'shadow', pop: 'moon fin' },
+      light: { name: '大聲咆哮', sheet: 'light', aura: ['moon_rise', 1400], vfx: 'roar_pop', cast: [4, 700], hit: 4, stop: 0.045, burn: false, pop: 'moon', hint: '🌑 大聲咆哮' },
+      med:   { name: '惡之波動', sheet: 'med', aura: ['moon_rise', 1600], vfx: 'shadow_pop', cast: [6, 800], hit: 6, shock: 6, stop: 0.05, shot: ['shot_pulse', 4, 6], land: [212, 226], boom: 'boom_pulse', burn: 'shadow', pop: 'moon', hint: '🟣 惡之波動！' },
+      crit:  { name: '欺詐', sheet: 'crit', aura: ['moon_full', 1700], vfx: 'moon_pop', cast: [4, 620], hit: 4, stop: 0.06, dash: [250, 440, 800, 1060], len: 1300, reach: 0.5, burn: 'shadow', pop: 'moon', hint: '🌙 欺詐！' },
+      fin:   { name: '月蝕終結・欺詐', sheet: 'crit', aura: ['moon_eclipse', 2300], vfx: 'moon_pop', cast: [4, 800], hit: 4, stop: 0.07, dash: [250, 440, 810, 1070], len: 1310, reach: 0.5, burn: 'shadow', pop: 'moon fin' },
     },
   },
   evolve: { to: 'umbreon', sheet: 'evolve', from: 'umbreon', tag: '月亮伊布', stamp: 'mega sun moon', gain: '進化！', popAt: [22, 12], brief: 1, skill: 'moon_bloom', flash: 4, at: 1500, line: '🌙 月光共鳴！伊布 進化 → 月亮伊布！！', bar: 'fin-moon', pop: 'moon' },

@@ -49,7 +49,7 @@ const KEYS = {
   common: 'id role order lang default char name style',
   player: 'card bigCanvas forms evolve', card: 'icon tag moves trait',
   form: 'evolved power name short sub icon burn finBar comboClass breath blend heal endure clone shelter ko moves lang', shelter: 'cut below rate name icon sheet at on off', clone: 'char delay hits stop shot breakAt name icon line guard guardLine ready on off',
-  move: 'name sheet tall vfx cast hit shock stop dash len reach burn shot land boom lunge pop hint dmg',
+  move: 'name sheet tall aura vfx cast hit shock stop dash len reach burn shot land boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at mote', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
   final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade big picks onTimeout onFinish moves hp heal power hit',
@@ -70,7 +70,7 @@ const shoot = (c, mv, w) => { const m = sheet(c, mv.sheet, w); frame(m, mv.hit, 
 
 const checkForm = (w, f, d) => {
   const a = `${w}.${f}`; keys(d, ['form'], a); for (const s of PLAYER_SHEETS) sheet(f, s, a);
-  for (const t of ['light', 'med', 'crit', 'fin']) { const mv = d.moves?.[t]; if (!mv) { bad.push(`${a} 少了招式 ${t}`); continue; } const b = `${a}.${t}`; keys(mv, ['move'], b); skill(mv.vfx, b); if (!mv.vfx) bad.push(`${b} 沒寫 vfx`); shoot(f, mv, b); if (t !== 'fin' && !mv.hint) bad.push(`${b} 沒寫 hint`); if (!(mv.dmg > 0)) bad.push(`${b} 的傷害算不出來`); }
+  for (const t of ['light', 'med', 'crit', 'fin']) { const mv = d.moves?.[t]; if (!mv) { bad.push(`${a} 少了招式 ${t}`); continue; } const b = `${a}.${t}`; keys(mv, ['move'], b); skill(mv.vfx, b); if (mv.aura) { skill(mv.aura[0], b); if (!(mv.aura[1] > 0)) bad.push(`${b}.aura 少了毫秒`); } if (!mv.vfx) bad.push(`${b} 沒寫 vfx`); shoot(f, mv, b); if (t !== 'fin' && !mv.hint) bad.push(`${b} 沒寫 hint`); if (!(mv.dmg > 0)) bad.push(`${b} 的傷害算不出來`); }
   if (d.power > 1.35 || d.power < 0.7) warn.push(`${a} 的 power 是 ${d.power}，超出現有角色的範圍（1～1.35）`);
   if (d.heal) { keys(d.heal, ['heal'], `${a}.heal`); if (d.heal.sheet) frame(sheet(f, d.heal.sheet, `${a}.heal`), d.heal.at, `${a}.heal`); }
   if (d.endure) { keys(d.endure, ['endure'], `${a}.endure`); if (!d.endure.marks) bad.push(`${a}.endure 少了 marks`); if (!(d.endure.times > 0)) bad.push(`${a}.endure.times 要大於 0`); if (d.endure.lastStand !== undefined && !(d.endure.lastStand > 1)) bad.push(`${a}.endure.lastStand 要大於 1，沒有加成就不要寫`); if (d.endure.sheet) for (const i of Object.values(d.endure.marks || {})) frame(sheet(f, d.endure.sheet, `${a}.endure`), i, `${a}.endure`); }
