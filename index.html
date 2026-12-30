@@ -377,7 +377,7 @@ function quiz(){const el=$('quiz'),fight=!!(Q&&Q.n<Q.l.length&&window.battleQuiz
   if($('qProg'))$('qProg').textContent=fight?`第 ${Q.n+1} 題`:`${Q.n+1}／${Q.l.length}`;
   if(fight&&Q.l.length-Q.n<2)Q.l.push(...mix(Q.l.slice(0,-3)).slice(0,4).map(q=>({...q}))); // 新題目還沒載好：先用出過的接著打，BOSS 沒倒不會突然結束
   if(fight&&!Q.wait&&Q.l.length-Q.n<4){const me=Q;Q.wait=1;make(me).catch(()=>{}).then(()=>{me.wait=0})}
-  if(G&&window.battleQuiz)window.battleQuiz.limits={...window.battleQuiz.limits,[k]:q.c?60:20};
+  if(G&&window.battleQuiz)window.battleQuiz.limits={...window.battleQuiz.limits,[k]:q.c?45:20};
   bsafe(()=>window.battleQuiz?.mountInto($('bmHost'),k));
   let h=window.battleQuiz?.prefs?.enabled?'':`<div class="bar"><i style="width:${Q.n/Q.l.length*100}%"></i></div>`;
   if(k=='mean')h+=`<p class="qt" lang="en">${E(src.e).replace(/\[(.+?)\]/,'<mark class="ask">$1</mark>')}</p><p class="qz sub hint">畫底線的字在這句是什麼意思？</p><div class="ops">${q.o.map((o,i)=>`<button data-i="${i}" ${d?'disabled':''} class="${d?o==r?'good':o==Q.a?'bad':'':''}">${E(o)}</button>`).join('')}</div>`;
