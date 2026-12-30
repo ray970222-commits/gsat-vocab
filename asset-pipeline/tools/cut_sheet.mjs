@@ -136,6 +136,19 @@ async function readFrames(dir, s, note) {
   return list;
 }
 
+// 深色角色在暗場景看不清楚時，在身體邊緣後面墊一圈淡光：{ color, size: 光的寬度, alpha: 最亮多亮, skip: [不加的格] }
+export async function outline(d, w, h, o) {
+  const p = Math.ceil(o.size * 3), W = w + p * 2, H = h + p * 2, rgb = o.color.match(/[0-9a-f]{2}/gi).map((x) => parseInt(x, 16)), out = Buffer.alloc(W * H * 4), body = Buffer.alloc(W * H);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4, q = (y + p) * W + x + p; d.copy(out, q * 4, i, i + 4); body[q] = Math.max(0, Math.min(255, (d[i + 3] - 150) * 2.5)); }
+  const soft = await sharp(body, { raw: { width: W, height: H, channels: 1 } }).blur(o.size).toColourspace('b-w').raw().toBuffer();
+  for (let q = 0; q < W * H; q++) {
+    const a = out[q * 4 + 3], add = Math.min(255, soft[q] * 2.2) * o.alpha * (1 - a / 255); if (add < 1) continue;
+    for (let k = 0; k < 3; k++) out[q * 4 + k] = Math.round((out[q * 4 + k] * a + rgb[k] * add) / (a + add));
+    out[q * 4 + 3] = Math.round(a + add);
+  }
+  return { d: out, w: W, h: H, pad: p };
+}
+
 export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets') } = {}) {
   const file = ['job.json', 'spec.json'].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f));
   if (!file) throw Error('找不到 job.json 或 spec.json');
@@ -168,7 +181,8 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
           x = Math.round((form.centerX || CENTER_X) - w / 2 - homeX + (s.anchorX === 'feet' && f.solid ? w / 2 + homeX - f.footX * z : 0));
         } else { const [cx, cy] = s.place || (type === 'shot' ? [form.facing === 'left' ? 40 : 300, 236] : [CENTER_X, 220]); x = Math.round(cx - w / 2); y = Math.round(cy - h / 2); }
         x += (s.offset?.[i]?.[0] || 0); y += (s.offset?.[i]?.[1] || 0);
-        done.push({ d, w, h, x, y });
+        const rim = type === 'body' && (s.outline || form.outline);
+        if (rim && !s.outline?.skip?.includes(i)) { const g = await outline(d, w, h, rim); done.push({ d: g.d, w: g.w, h: g.h, x: x - g.pad, y: y - g.pad }); } else done.push({ d, w, h, x, y });
       }
       let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity, lost = 0;
       for (const f of done) for (let y = 0; y < f.h; y++) for (let x = 0; x < f.w; x++) if (f.d[(y * f.w + x) * 4 + 3] > 6) {
