@@ -8,7 +8,7 @@ BattleCharacters.add({
       name: '皮卡丘', sub: 'Lv.50', icon: '⚡', power: 1,
       breath: { t: 2.2, up: 1, dn: 0.3, deep: 4 }, // 平常 1→2→4，第 4 次才瞇眼
       moves: {
-        light: { name: '電光一閃', sheet: 'quick_attack', vfx: 'speed_dash', lunge: true, pop: 'light', hint: '💨 電光一閃' },
+        light: { name: '電光一閃', sheet: 'quick_attack', vfx: 'speed_dash', dash: [140, 415, 545, 960], len: 1286, pop: 'light', hint: '💨 電光一閃' },
         med:   { name: '電球', sheet: 'electro_ball', vfx: 'electric_orb', lunge: false, pop: 'crit', hint: '🟡 電球！' },
         crit:  { name: '十萬伏特', sheet: 'thunderbolt', vfx: 'electric_bolt', lunge: false, pop: 'crit', hint: '⚡ 十萬伏特！' },
         fin:   { name: '超載雷雲・十萬伏特', sheet: 'finisher', vfx: 'thunder_storm', lunge: false, pop: 'crit fin' },

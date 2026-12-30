@@ -43,6 +43,7 @@
     solar_flare: ['#ffe2b0', '#6b3a3c'],
     solar_orb: ['#ffe2b0', '#6b3a3c'],
     heat_tackle: ['#ffffff', '#8a7f7a'],
+    blue_tackle: ['#b4dcff', '#2a3c6c'],
     star_pop: ['#fff0b8', '#5a5270'],
     shadow_pop: ['#dcc0ff', '#3a2c60'],
     tackle_puff: ['#ffffff', '#8a7f7a'],
@@ -627,6 +628,14 @@ void main() {
         this._bit({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, gravity: gravity * k, drag: 2.4, size: rand(size[0], size[1]) * k, color: pick(colors), life: rand(life[0], life[1]), ...rest });
       }
     }
+    _tackle({ caster, aim, targetEl, S }, C, spark = C[1]) {
+      const { cx: tx, cy: ty, radius: tr, k: tk } = aim, x = tx - Math.sign(tx - caster.cx || 1) * tr * 0.35, y = ty + tr * 0.2;
+      this._shake(6, caster.k); this._hit(targetEl);
+      this._flare(caster.cx, caster.cy, caster.radius * 3, caster.radius * 3, C[0], 0.55, 0, S * 0.4);
+      this._star(x, y, tr * 0.6, S * 0.2, { alpha: 0.85, colors: [...C, '#ffffff'], points: 12, front: true });
+      this._burstBits(x, y, 12, tk, [C[0], spark, C[2]], { speed: [140, 460], life: [0.25, 0.55] });
+      for (let i = 0; i < 5; i++) this._puff(tx + spread(tr * 1.6), aim.floor, tk, '#e2d6c6', { vx: sign() * rand(60, 220) * tk, vy: rand(-50, -12) * tk, size: rand(12, 22) * tk, grow: rand(18, 36) * tk, alpha: 0.6, life: S * rand(0.35, 0.55), front: i === 0 });
+    }
     _softPop({ aim, targetEl, S }, colors, glow, count, shake, petals = 0) {
       const { cx, cy, radius: r, k, floor } = aim;
       this._shake(shake, k); this._hit(targetEl);
@@ -1182,14 +1191,8 @@ void main() {
       });
       this._emit(S * HIT, S * 0.74, 0.06, () => this._crackle(aim, 1, 0.92));
     },
-    heat_tackle({ caster, aim, targetEl, S }) { // 強化衝撞：只有撞擊的火花和煙塵
-      const { cx: tx, cy: ty, radius: tr, k: tk } = aim, x = tx - Math.sign(tx - caster.cx || 1) * tr * 0.35, y = ty + tr * 0.2;
-      this._shake(6, caster.k); this._hit(targetEl);
-      this._flare(caster.cx, caster.cy, caster.radius * 3, caster.radius * 3, '#ff8a1f', 0.55, 0, S * 0.4);
-      this._star(x, y, tr * 0.6, S * 0.2, { alpha: 0.85, colors: ['#ff8a1f', '#ffd76a', '#ffffff', '#ffffff'], points: 12, front: true });
-      this._burstBits(x, y, 12, tk, ['#ff8a1f', '#ffd84d', '#ffffff'], { speed: [140, 460], life: [0.25, 0.55] });
-      for (let i = 0; i < 5; i++) this._puff(tx + spread(tr * 1.6), aim.floor, tk, '#e2d6c6', { vx: sign() * rand(60, 220) * tk, vy: rand(-50, -12) * tk, size: rand(12, 22) * tk, grow: rand(18, 36) * tk, alpha: 0.6, life: S * rand(0.35, 0.55), front: i === 0 });
-    },
+    heat_tackle(ctx) { this._tackle(ctx, ['#ff8a1f', '#ffd76a', '#ffffff'], '#ffd84d'); }, // 強化衝撞：只有撞擊的火花和煙塵
+    blue_tackle(ctx) { this._tackle(ctx, ['#1e8bff', '#7ad8ff', '#ffffff']); }, // 蒼藍閃焰衝鋒：撞到才爆藍色火花，不蓋住本體
     // 伊布、仙子伊布：圖裡已經有爆炸，這裡只加震動、小火花和地上的光環，不蓋住敵人
     star_pop(ctx) { this._softPop(ctx, ['#ffd02b', '#fff3a6', '#ffffff'], '#ffd92e', 12, 7); },
     shadow_pop(ctx) { this._softPop(ctx, ['#6423bd', '#9b3dff', '#e0b8ff'], '#8a3df0', 12, 7); },
