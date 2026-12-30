@@ -52,11 +52,11 @@ const KEYS = {
   move: 'name sheet tall aura vfx cast hit shock stop dash len reach burn shot land boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at mote', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
-  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade big picks onTimeout onFinish moves hp heal power hit',
+  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade airlock delta reform big picks onTimeout onFinish moves hp heal power hit',
   mid: 'girth hpRate hitRate breath blend canvas tag awaken burst nap vent big moves hp hit calm',
   nap: 'at heal bonus healAt text', napText: 'name sleep hint wakeTag wake up', vent: 'hitRate',
   dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
-  recoil: 'base evolved text', evade: 'odds text', slowText: 'tag line slow',
+  recoil: 'base evolved text', evade: 'odds text', slowText: 'tag line slow', airlock: 'text', airlockText: 'tag slow', delta: 'cut combo text', deltaText: 'tag line slow open',
   frameMove: 'name sheet odds hit shot boom stop dash reach slash jolt', jolt: 'line screen wake wakeSub', timedMove: 'name sheet vfx burn hits dash len reach then wait',
 };
 const SKILLS = new Set([...fs.readFileSync(path.join(ASSETS, 'battle_vfx.js'), 'utf8').matchAll(/^ {4}([a-z_]+): \['#/gm)].map((m) => m[1]));
@@ -110,6 +110,9 @@ await step('角色設定', () => {
       for (const k of ['recoil', 'evade']) if (c[k]) { keys(c[k], [k], `${w}.${k}`); keys(c[k].text, ['slowText'], `${w}.${k}.text`); for (const t of KEYS.slowText.split(' ')) if (!c[k].text?.[t]) bad.push(`${w}.${k}.text 少了 ${t}`); }
       if (c.recoil && !(c.recoil.base > 0 && c.recoil.evolved > 0)) bad.push(`${w}.recoil 的 base、evolved 要大於 0`);
       if (c.evade && !(c.evade.odds > 0 && c.evade.odds < 1)) bad.push(`${w}.evade.odds 要在 0 和 1 之間`);
+      for (const k of ['airlock', 'delta']) if (c[k]) { keys(c[k], [k], `${w}.${k}`); keys(c[k].text, [`${k}Text`], `${w}.${k}.text`); for (const t of KEYS[`${k}Text`].split(' ')) if (!c[k].text?.[t]) bad.push(`${w}.${k}.text 少了 ${t}`); }
+      if (c.delta && !(c.delta.cut > 0 && c.delta.cut < 1 && c.delta.combo > 0)) bad.push(`${w}.delta 的 cut 要在 0 和 1 之間，combo 要大於 0`);
+      if (c.reform && !c.moves?.[c.reform]) bad.push(`${w}.reform 要指定半血後的大招`);
       if (c.veil) { keys(c.veil, ['veil'], `${w}.veil`); keys(c.veil.text, ['veilText'], `${w}.veil.text`); sheet(c.char, c.veil.sheet, `${w}.veil`); }
       frame(manifest[c.char]?.awaken, c.burst, `${w}.burst`); frame(manifest[c.char]?.ko, c.koCool, `${w}.koCool`);
       if (!c.awaken) bad.push(`${w} 沒寫 awaken（半血時的提示）`);

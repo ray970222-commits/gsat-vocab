@@ -118,7 +118,7 @@ async function readFrames(dir, s, note) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { // 由左到右、由上到下
       const x0 = Math.round(W * c / cols) + inset, x1 = Math.round(W * (c + 1) / cols) - inset, y0 = Math.round(H * r / rows) + inset, y1 = Math.round(H * (r + 1) / rows) - inset, w = x1 - x0, h = y1 - y0, d = Buffer.alloc(w * h * 4), k = frames.length;
       for (let y = 0; y < h; y++) data.copy(d, y * w * 4, ((y + y0) * W + x0) * 4, ((y + y0) * W + x1) * 4);
-      if (bg.mode === 'chroma') chroma(d, w, h, bg.key, s.clip, s.glow); else if (bg.mode === 'white') white(d, w, h, s.tolerance, (s.holes || []).filter((q) => q[0] === k).map((q) => q.slice(1)));
+      if (bg.mode === 'chroma') chroma(d, w, h, bg.key, s.clip, s.glowOnly && !s.glowOnly.includes(k) ? 0 : s.glow); else if (bg.mode === 'white') white(d, w, h, s.tolerance, (s.holes || []).filter((q) => q[0] === k).map((q) => q.slice(1)));
       for (const [q, x, y, X, Y] of s.erase || []) if (q === k) for (let v = Math.round(y * h); v < Y * h; v++) for (let u = Math.round(x * w); u < X * w; u++) d[(v * w + u) * 4 + 3] = 0; // 隔壁格光暈漏過來的地方
       for (const [q, part] of s.fadeLeft || []) if (q === k) for (let v = 0; v < h; v++) for (let u = 0; u < part * w; u++) { const t = u / (part * w); d[(v * w + u) * 4 + 3] *= t * t * (3 - 2 * t); } // 光束頂到左邊格線：慢慢變淡，不留一刀切邊
       for (const [q, ...m] of s.feather || []) if (q === k) for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { let e = 1; [u / w, v / h, 1 - (u + 1) / w, 1 - (v + 1) / h].forEach((x, z) => { if (m[z] && x < m[z]) { const t = x / m[z]; e *= t * t * (3 - 2 * t); } }); d[(v * w + u) * 4 + 3] *= e; } // 光芒頂到格線：[第幾格, 左, 上, 右, 下] 各留多寬慢慢變淡

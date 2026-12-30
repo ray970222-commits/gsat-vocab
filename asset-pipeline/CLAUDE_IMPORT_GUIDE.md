@@ -94,7 +94,7 @@ BattleCharacters.add({
 
 - `spec` 沒有 `mechanic` 時，從 `traits` 的文字判斷是 `nap` 還是 `vent`，倍率用上面範例的數字（卡比獸血量 150、扣 18／24；吼吼鯨 146、扣 25／30，洩壓後 17／22）。
 - 打瞌睡的圖在 `spec` 裡如果叫 `awaken`，在 `job.json` 把同一張圖拆成兩個動作：`sleep` 用 `order` 取到睡熟那格為止，`nap` 只取睡熟的 2 格、`dur` 各約 900。醒來那幾格不要放進去，下一題答完才會醒。`awaken`、`rage`、`hurt_big` 小 BOSS 用不到就不要切（吼吼鯨的 `awaken` 要留）。
-- 小 BOSS 不能寫 `veil`、`dream`、`recoil`、`evade`、`rageRate`、`glow`。`nap` 和 `vent` 只能選一個。
+- 小 BOSS 不能寫 `veil`、`dream`、`recoil`、`evade`、`airlock`、`delta`、`reform`、`rageRate`、`glow`。`nap` 和 `vent` 只能選一個。
 - 血量、扣血一定要用 `hpRate`、`hitRate`，算出來的數字寫進報告。
 - 浮在空中的角色（例如吼吼鯨），待機圖最低點仍然對齊腳底基準線，要浮高一點用 `offset`，檢查允許的範圍是 345～384。
 
@@ -111,7 +111,7 @@ BattleCharacters.add({
 - 選角卡的 `trait` 要跟實際數值一致。
 - 選角畫面只顯示一張正方形的圖，點下去才跳出介紹。圖放 `battle_assets/cards/<id>.webp`（512×512），由使用者提供，不要自己畫；還沒有圖時會先顯示 `card.icon`，在 REPORT.md 提醒使用者補圖。
 
-引擎做得到的特性：`heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強；第一關小 BOSS 的 `nap` 打瞌睡、`vent` 半血後變弱。
+引擎做得到的特性：BOSS 的 `airlock` 半血前快答傷害等於中速、`delta` 半血後固定減傷但連對夠多就全額、`reform` 半血後換一整套圖（寫法都照 rayquaza）；我方的 `heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強；第一關小 BOSS 的 `nap` 打瞌睡、`vent` 半血後變弱。
 
 ### 5. 日文
 角色檔最後加 `ja: { ... }`，結構跟中文一樣，只寫要翻的欄位：角色名、招式名、`hint`、特性、選角卡、覺醒台詞、狀態標籤、`dream.text`、`veil.text`、進化台詞，以及 `lang` 以外所有會顯示的中文。
