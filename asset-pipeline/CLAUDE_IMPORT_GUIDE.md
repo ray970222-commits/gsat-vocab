@@ -101,6 +101,9 @@ BattleCharacters.add({
 - 數值**只能寫倍率或比例**：玩家傷害用 `power`（1＝跟皮卡丘、伊布一樣，超級噴火龍 X 是 1.35），BOSS 用 `hpRate`、`hitRate`、`rageRate`，回血和追加傷害用最大血量的比例。基準在 `_registry.js`，不要寫死血量或傷害。`spec` 沒說就用 1。
 - `order` 接在同類角色最大的號碼後面。不要加 `default`。
 - `hit`、`shot`、`cast` 都是第幾格，從 0 算，要對到圖上真正打中的那一格。
+- 玩家的飛行招加 `land: [172, 224]`，球會停在對手身前，不會飛到背後變成灰影。
+- 進化後名稱 5 個字以上：`evolve` 要加 `brief: 1` 和 `stamp: 'mega sun'`（藍色用 `'mega sun aura'`），不然連擊標籤和進化大字會斷成兩行。
+- 回血特性沒有專用圖時會飄粉紅花瓣；不適合的角色在 `heal` 加 `mote: 'aura'`，改成藍色光點往上飄。
 - `vfx` 只能用這些（不用再去翻引擎）：電 `electric_bolt electric_orb volt_rush thunder_storm`；火 `fire_torrent fire_beam fire_spin flame_dive solar_flare solar_orb heat_tackle blue_plasma_fire`；斬擊 `azure_slash`（藍，水和冰也用這個）`emerald_slash shadow_slash`；撞擊 `tackle_puff soft_impact heavy_hit speed_dash`；彈著 `star_pop shadow_pop petal_pop moon_pop ribbon_pop blue_pop`（blue_pop 是水和波導用的藍色水花）；其他 `fairy_bloom transform_burst shadow_orb psychic_telekinesis mind_crush`。`burn` 只有 `fire blue bolt shadow`。
 - 可以用的欄位都列在 `tools/check.mjs` 的 `KEYS`，寫錯檢查會告訴你。
 - `endure` 是每隻 BOSS 可以撐住 `times` 次，寫在哪個型態就只有那個型態有。`lastStand` 是剩 1 HP 時的攻擊倍率，沒有加成就不要寫。沒有專用圖時 `marks` 寫 `{ thud: 0, charge: 0, say: 0 }`。
