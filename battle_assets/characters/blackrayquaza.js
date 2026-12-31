@@ -16,9 +16,9 @@ BattleCharacters.add({
   blend: { all: 0.18, solid: true },
   style: 'frames', big: 'ascent',
   moves: {
-    rush: { name: '龍之俯衝', sheet: 'rush', odds: [3, 0], hit: 9, stop: 0.055, dash: [560, 800, 960, 1240], reach: 0.72 },
+    rush: { name: '龍之俯衝', sheet: 'rush', odds: [3, 0], hit: 10, stop: 0.055, dash: [560, 800, 960, 1240], reach: 0.72 },
     ascent: { name: '畫龍點睛', sheet: 'ascent', odds: [2, 0], hit: 10, shot: ['calamity_orb', 8, 10], boom: 'calamity_boom', stop: 0.07 },
-    dive: { name: '超級龍之俯衝', sheet: 'mega_rush', odds: [0, 2], hit: 9, stop: 0.055, dash: [560, 800, 960, 1240], reach: 0.72 },
+    dive: { name: '超級龍之俯衝', sheet: 'mega_rush', odds: [0, 2], hit: 8, stop: 0.055, dash: [560, 800, 960, 1240], reach: 0.72 },
     spear: { name: '超級畫龍點睛', sheet: 'mega_ascent', odds: [0, 3], hit: 10, shot: ['calamity_orb', 8, 10], boom: 'calamity_boom', stop: 0.07 },
   },
   ja: {
