@@ -2,7 +2,8 @@
 BattleCharacters.add({
   id: 'pikachu', role: 'player', order: 1,
   card: { icon: '⚡', tag: '3 連擊進化 Y', moves: '電光一閃・電球・十萬伏特｜3 連擊變身噴火龍 Y 披風！', trait: '特性（進化後）：主角光環，每隻 BOSS 可撐住 1 次致命傷，剩 1 HP 時攻擊 +50%' },
-  bigCanvas: true, // 進化後的圖比較大
+  bigCanvas: [576, 524, 64, 128], // 噴火龍虛影很大：畫布寬、高、左邊和上面多留的空間
+  size: 0.9, // 體型嬌小：畫面上縮小一成（進化前後都是）；噴火龍虛影的圖已經放大補回來，看起來跟原本一樣大
   forms: {
     pikachu: {
       name: '皮卡丘', sub: 'Lv.50', icon: '⚡', power: 1,

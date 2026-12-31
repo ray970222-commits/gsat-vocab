@@ -20,7 +20,7 @@
   "darkrai"
  ],
  "files": {
-  "characters/pikachu.js": "8bed3aaba5205ffd38d08fd032a36853",
+  "characters/pikachu.js": "e3c85afbaca590b37260784f4ef6007b",
   "characters/charizard.js": "5a18e6a22f7e0b612582b27213865574",
   "characters/eevee.js": "bd76a2d4f44fff2ad8d3f64714b5269d",
   "characters/mewtwo.js": "b0572526bb1f281df72939109bd48bf6",
@@ -34,11 +34,11 @@
   "v8_webp/pikachu_finisher.webp": "6f9c3a6baa62e2bc0a998e072d767614",
   "v8_webp/pikachu_hurt.webp": "e1b551d68c170f3809015affd55363a2",
   "v8_webp/pikachu_ko.webp": "1266a3bd178f2e2d825c70126beeaafe",
-  "manifest:pikay": "b4723ba1284b6d363be39832f58cd986",
+  "manifest:pikay": "99df93aa52e38a29cd13041d54d702a5",
   "v8_webp/pikay_stand.webp": "9c34e2b35013f51124d2f03a4d4f33c5",
   "v8_webp/pikay_idle.webp": "4fa79656523efb0606505a40fe8aaa31",
   "v8_webp/pikay_hurt.webp": "739610b0797269c89c6f337cb2a27389",
-  "v8_webp/pikay_strong.webp": "db3097a4e28024ddf9b0209e1e02c1db",
+  "v8_webp/pikay_strong.webp": "d72bd720301fe2d35211e3a953eb989a",
   "v8_webp/pikay_orb.webp": "7d48af1b1208dc962f4e1c656fce7d4e",
   "v8_webp/pikay_tackle.webp": "65e6f11f96a91b68f57fdfee0436d2c6",
   "v8_webp/pikay_evolve.webp": "f76a055386cb5df7e43d741ceeed6879",

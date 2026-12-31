@@ -47,12 +47,12 @@ await step('現有角色的設定和圖沒有被改到', () => {
 // ---- 角色設定：欄位只能用引擎認得的，寫錯字或寫了引擎沒有的機制都會擋下 ----
 const KEYS = {
   common: 'id role order lang default char name style',
-  player: 'card bigCanvas forms evolve', card: 'icon tag moves trait',
+  player: 'card bigCanvas size forms evolve', card: 'icon tag moves trait',
   form: 'evolved power name short sub icon burn finBar comboClass breath blend heal endure clone shelter ko moves lang', shelter: 'cut below rate name icon sheet at on off', clone: 'char delay hits stop shot breakAt name icon line guard guardLine ready on off',
   move: 'name sheet tall aura vfx cast hit shock stop dash len reach burn shot land boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at mote', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
-  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade airlock delta reform big picks onTimeout onFinish moves hp heal power hit',
+  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade airlock delta reform size big picks onTimeout onFinish moves hp heal power hit',
   mid: 'girth hpRate hitRate breath blend canvas tag awaken burst nap vent big moves hp hit calm',
   nap: 'at heal bonus healAt text', napText: 'name sleep hint wakeTag wake up', vent: 'hitRate',
   dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
@@ -112,6 +112,7 @@ await step('角色設定', () => {
       if (c.evade && !(c.evade.odds > 0 && c.evade.odds < 1)) bad.push(`${w}.evade.odds 要在 0 和 1 之間`);
       for (const k of ['airlock', 'delta']) if (c[k]) { keys(c[k], [k], `${w}.${k}`); keys(c[k].text, [`${k}Text`], `${w}.${k}.text`); for (const t of KEYS[`${k}Text`].split(' ')) if (!c[k].text?.[t]) bad.push(`${w}.${k}.text 少了 ${t}`); }
       if (c.delta && !(c.delta.cut > 0 && c.delta.cut < 1 && c.delta.combo > 0)) bad.push(`${w}.delta 的 cut 要在 0 和 1 之間，combo 要大於 0`);
+      if (c.size && !(c.size.length === 2 && c.size[0] >= 1 && c.size[0] <= 1.35 && c.size[1] >= 0.8 && c.size[1] <= 1)) bad.push(`${w}.size 是 [牠放大 1～1.35, 我方縮小 0.8～1]`);
       if (c.reform && !c.moves?.[c.reform]) bad.push(`${w}.reform 要指定半血後的大招`);
       if (c.veil) { keys(c.veil, ['veil'], `${w}.veil`); keys(c.veil.text, ['veilText'], `${w}.veil.text`); sheet(c.char, c.veil.sheet, `${w}.veil`); }
       frame(manifest[c.char]?.awaken, c.burst, `${w}.burst`); frame(manifest[c.char]?.ko, c.koCool, `${w}.koCool`);
