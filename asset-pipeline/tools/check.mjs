@@ -27,7 +27,7 @@ const lockNow = () => {
 if (process.argv.includes('--lock')) { lock.files = lockNow(); fs.writeFileSync(LOCK, JSON.stringify(lock, null, 1) + '\n'); console.log(`已鎖定 ${Object.keys(lock.files).length} 個檔案`); process.exit(0); }
 
 await step('程式語法', () => {
-  for (const f of ['battle_mode.js', 'battle_vfx.js', 'characters.js', 'stage_bg/battle-stage-bg.js']) {
+  for (const f of ['battle_mode.js', 'battle_vfx.js', 'battle_aura.js', 'characters.js', 'stage_bg/battle-stage-bg.js']) {
     try { execFileSync(process.execPath, ['--check', path.join(ASSETS, f)], { stdio: 'pipe' }); } catch (e) { bad.push(`${f}：${String(e.stderr).split('\n').slice(0, 5).join(' ')}`); }
   }
   for (const [repo, , name] of sites()) {
@@ -52,11 +52,11 @@ const KEYS = {
   move: 'name sheet tall aura vfx cast hit shock stop dash len reach burn shot land boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at mote', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from solid',
-  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow field dream veil recoil evade airlock delta devour doom variant reform size big picks onTimeout onFinish moves hp heal power hit',
+  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow field dream veil recoil evade airlock delta devour doom breathe variant reform size big picks onTimeout onFinish moves hp heal power hit',
   mid: 'girth hpRate hitRate breath blend canvas tag awaken burst nap vent big moves hp hit calm',
   nap: 'at heal bonus healAt text', napText: 'name sleep hint wakeTag wake up', vent: 'hitRate',
   dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
-  recoil: 'base evolved text', evade: 'odds text', slowText: 'tag line slow', airlock: 'text', airlockText: 'tag slow', delta: 'cut combo text', deltaText: 'tag line slow open', devour: 'heal text', devourText: 'name line', doom: 'cut text', doomText: 'tag slow', variant: 'of odds sheet burst line',
+  recoil: 'base evolved text', evade: 'odds text', slowText: 'tag line slow', airlock: 'text', airlockText: 'tag slow', delta: 'cut combo text', deltaText: 'tag line slow open', devour: 'heal text', breathe: 'art mist fire hit art2', devourText: 'name line', doom: 'cut text', doomText: 'tag slow', variant: 'of odds sheet burst line',
   frameMove: 'name sheet odds hit shot boom stop dash reach slash jolt', jolt: 'line screen wake wakeSub', timedMove: 'name sheet vfx burn hits dash len reach then wait',
 };
 const SKILLS = new Set([...fs.readFileSync(path.join(ASSETS, 'battle_vfx.js'), 'utf8').matchAll(/^ {4}([a-z_]+): \['#/gm)].map((m) => m[1]));
@@ -113,6 +113,7 @@ await step('角色設定', () => {
       for (const k of ['airlock', 'delta', 'devour', 'doom']) if (c[k]) { keys(c[k], [k], `${w}.${k}`); keys(c[k].text, [`${k}Text`], `${w}.${k}.text`); for (const t of KEYS[`${k}Text`].split(' ')) if (!c[k].text?.[t]) bad.push(`${w}.${k}.text 少了 ${t}`); }
       if (c.delta && !(c.delta.cut > 0 && c.delta.cut < 1 && c.delta.combo > 0)) bad.push(`${w}.delta 的 cut 要在 0 和 1 之間，combo 要大於 0`);
       if (c.size && !(c.size.length === 2 && c.size[0] >= 1 && c.size[0] <= 1.35 && c.size[1] >= 0.8 && c.size[1] <= 1)) bad.push(`${w}.size 是 [牠放大 1～1.35, 我方縮小 0.8～1]`);
+      if (c.breathe) keys(c.breathe, ['breathe'], `${w}.breathe`);
       if (c.devour && !(c.devour.heal > 0 && c.devour.heal <= 0.15)) bad.push(`${w}.devour.heal 要在 0 和 0.15 之間`);
       if (c.doom && !(c.doom.cut > 0 && c.doom.cut < 1)) bad.push(`${w}.doom.cut 要在 0 和 1 之間`);
       if (c.variant) { const v = c.variant; keys(v, ['variant'], `${w}.variant`); const own = all.find((x) => x.id === v.of); if (own?.role !== 'final' || own.variant) bad.push(`${w}.variant.of 要寫另一隻最終 BOSS`); if (!(v.odds > 0 && v.odds < 1)) bad.push(`${w}.variant.odds 要在 0 和 1 之間`); if (!v.line) bad.push(`${w}.variant 少了 line`); sheet(c.char, v.sheet, `${w}.variant`); frame(manifest[c.char]?.[v.sheet], v.burst, `${w}.variant.burst`); if (String(own?.size) !== String(c.size)) bad.push(`${w} 的 size 要跟 ${v.of} 一樣，變異時才不會忽然變大變小`); }
