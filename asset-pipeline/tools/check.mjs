@@ -52,7 +52,7 @@ const KEYS = {
   move: 'name sheet tall aura vfx cast hit shock stop dash len reach burn shot land boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
   heal: 'crit med light name sheet at mote', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from solid',
-  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade airlock delta devour doom variant reform size big picks onTimeout onFinish moves hp heal power hit',
+  final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow field dream veil recoil evade airlock delta devour doom variant reform size big picks onTimeout onFinish moves hp heal power hit',
   mid: 'girth hpRate hitRate breath blend canvas tag awaken burst nap vent big moves hp hit calm',
   nap: 'at heal bonus healAt text', napText: 'name sleep hint wakeTag wake up', vent: 'hitRate',
   dream: 'slow slowRage bite text', dreamText: 'screen wake wakeSub bite biteLine', veil: 'dmg sheet text', veilText: 'slow blocked blockedSub broken brokenBoost',
