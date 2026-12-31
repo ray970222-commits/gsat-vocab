@@ -424,6 +424,7 @@ if('serviceWorker' in navigator){const sw=navigator.serviceWorker,had=!!sw.contr
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{})}
 </script>
 <script src="battle_assets/battle_vfx.js"></script>
+<script src="battle_assets/battle_aura.js"></script>
 <script src="battle_assets/characters.js"></script>
 <script src="battle_assets/battle_mode.js"></script>
 <script>/* 測驗頁比對戰程式先畫好時，補畫一次對戰選項 */if(location.hash=='#quiz'&&document.getElementById('go')&&!document.querySelector('[data-bm-on]'))dispatchEvent(new Event('hashchange'))</script>
