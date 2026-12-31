@@ -77,8 +77,41 @@
       }
       c.setTransform(1, 0, 0, 1, 0, 0); return any;
     }
+    // 畫好的火（從原圖拆出來的）：前後兩格一直互相融接、比身體慢半拍，火舌一波一波往上流，再一圈一圈往外散
+    blaze(sheet, u, head, dt, on) {
+      if (!sheet || !sheet[0]?.ready) { this.slow = null; const F = this.art; if (F) { F.on *= Math.exp(-dt / 0.13); F.at = [F.at[0], F.at[1] - 26 * dt]; if (F.on < 0.03) this.art = null; } return; } // 招式結束後，剩下的火慢慢飄散
+      const m = sheet[0].meta, s = this.slow ||= [...head], q = 1 - Math.exp(-dt / 0.055);
+      for (const i of [0, 1]) { s[i] += (head[i] - s[i]) * q; s[i] = head[i] + Math.max(-18, Math.min(18, s[i] - head[i])); }
+      const x = Math.max(0, Math.min(m.frames - 1, u - 0.5)), a = Math.floor(x), w = ease(x - a);
+      this.lvl = (this.art ? this.lvl : 0) + (on - (this.art ? this.lvl : 0)) * Math.min(1, dt * 11); this.art = { sheet, m, a, w, on: this.lvl, at: [...s] };
+    }
+    flow(ctx) {
+      const F = this.art; if (!F || F.on < 0.02) return; const { m, a, w, at } = F, KF = 0.7;
+      const cv = this.big ||= [0].map(() => { const c = document.createElement('canvas'); c.width = Math.round(this.w * KF); c.height = Math.round(this.h * KF); return c; });
+      const old = this.flowed, keep = old && !old.skip && old.a === a; this.flowed = { a, skip: keep, at: keep ? old.at : at };
+      if (!keep) F.sheet.forEach((e, n) => {
+        const c = cv[n].getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv[n].width, cv[n].height); if (!e?.ready) return;
+        const H = n ? m.fh : 13; // 後層切成一條一條左右擺，波往上走，看起來像在燒
+        for (const [k, al] of w > 0.01 ? [[a, Math.min(1, (1 - w) * 1.7)], [Math.min(a + 1, m.frames - 1), Math.min(1, w * 1.7)]] : [[a, 1]]) {
+          const h = m.path[k], X = at[0] - h[0] + m.ox + this.ox, Y = at[1] - h[1] + m.oy + this.oy, sx = (k % m.cols) * m.fw, sy = Math.floor(k / m.cols) * m.fh; c.globalAlpha = al;
+          for (let y = 0; y < m.fh; y += H) {
+            const g = Math.min(H, m.fh - y), sway = n || calm ? 0 : Math.sin(y * 0.052 + this.t * 11) * 3.4 + Math.sin(y * 0.117 + this.t * 17) * 1.5;
+            const y0 = Math.round((Y + y) * KF), y1 = Math.round((Y + y + g) * KF); c.drawImage(e.img, sx, sy + y, m.fw, g, (X + sway) * KF, y0, m.fw * KF, y1 - y0); // 對齊整數，接縫才不會有橫線
+          }
+        }
+      });
+      const o = this.flowed.at, dx = at[0] - o[0], dy = at[1] - o[1], cx = at[0] + this.ox + 90, cy = at[1] + this.oy + 90;
+      ctx.save(); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = 0.13 * F.on; ctx.drawImage(cv[0], dx, dy, this.w, this.h); // 火光照在身體上
+      ctx.globalCompositeOperation = 'destination-over'; ctx.globalAlpha = F.on; ctx.drawImage(cv[0], dx, dy, this.w, this.h);
+      if (!calm) for (const i of [0, 0.5]) { // 往外散開的火
+        const v = (this.t * 1.7 + i) % 1, z = 1 + 0.17 * v; ctx.globalAlpha = F.on * 0.42 * Math.sin(Math.PI * v) ** 1.2;
+        ctx.setTransform(z, 0, 0, z, cx * (1 - z), cy * (1 - z) - 12 * v); ctx.drawImage(cv[0], dx, dy, this.w, this.h);
+      }
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.restore();
+    }
     // ctx 裡已經有身體：先把火光染到身體邊緣，火畫到身體後面，只有少量繞到前面
     draw(ctx) {
+      this.flow(ctx);
       // 特效每兩次更新才重畫一次，中間那次跟著身體平移，省一半運算
       const b = this.back.getContext('2d'), a = this.front.getContext('2d'), O = this.off || [0, 0], old = this.done, keep = old && !old.skip && old.edge === this.edge, any = keep ? old.any : this.paint(b, false), over = keep ? old.over : this.paint(a, true);
       const dx = keep ? O[0] - old.at[0] : 0, dy = keep ? O[1] - old.at[1] : 0; this.done = { any, over, edge: this.edge, at: keep ? old.at : O, skip: keep };

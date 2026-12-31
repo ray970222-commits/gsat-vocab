@@ -228,6 +228,10 @@
       if (B.hit?.[id] === idx && this.lit !== idx) this.aura.burst(this.head[0] + this.px, this.head[1] + this.py + 20);
       this.lit = idx;
       this.aura.step(dt, m.edge?.[idx] || m.edge?.[0], off, { fire: (Array.isArray(L) ? L[idx] : L) || 0, mist: B.mist?.[id] ?? 0 });
+      // art：這一招用畫好的火（<動作>_fire），數字是每格的濃度
+      const D = B.art2?.[id], n = D && Math.min(D.length - 1, Math.max(0, this.frame - 0.5)), i = Math.floor(n);
+      this.aura.ox = this.px; this.aura.oy = this.py;
+      this.aura.blaze(D && [loadSheet(this.charId, id + '_fire')], this.frame, this.head || [0, 0], dt, D ? D[i] + ((D[i + 1] ?? D[i]) - D[i]) * (n - i) : 0);
       this.aura.draw(ctx);
     }
     scorch(ctx, dt) {

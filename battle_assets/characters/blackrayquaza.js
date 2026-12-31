@@ -8,8 +8,8 @@ BattleCharacters.add({
   tag: ['隕石吞噬', '破滅氣場'],
   awaken: '異色烈空坐超級進化！「破滅氣場」籠罩全場！', burst: 9,
   glow: 'doomed', field: 'cosmos', // 氣場：身邊最黑、往外暈開到場景裡，半血後更濃（battle_mode.css 的 .bm-field.cosmos）
-  // 身體散發的特效：平常是柔和的薄霧，出招才燒起來。fire 是每一格的火勢，hit 是哪一格爆發（圖：vfx/doom_*.webp）
-  breathe: { art: 'doom', mist: { idle: 0.8, ascent: 1 }, fire: { ascent: [0.15, 0.4, 0.65, 0.95, 0.8, 0.75, 0.95, 1.1, 1.15, 1.15, 1.25, 1, 0.85, 0.7, 0.52, 0.34, 0.14] }, hit: { ascent: 10 } },
+  // 身體散發的特效：平常是柔和的薄霧，出招才燒起來。art2 是每一格畫好的火有多濃（圖：vfx/doom_*.webp）
+  breathe: { art: 'doom', mist: { idle: 0.8, ascent: 1 }, art2: { ascent: [0.55, 0.9, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.95, 0.85, 0.65, 0.3] } },
   // 隕石吞噬：打中玩家就回復 6% 最大血量（16）
   devour: { heal: 0.06, text: { name: '隕石吞噬', line: '隕石吞噬！異色烈空坐回復 {n} HP' } },
   // 破滅氣場：半血後，慢速答對的傷害少四成
