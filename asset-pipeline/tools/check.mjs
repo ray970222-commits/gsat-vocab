@@ -51,7 +51,7 @@ const KEYS = {
   form: 'evolved power name short sub icon burn finBar comboClass breath blend heal endure clone shelter ko moves lang', shelter: 'cut below rate name icon sheet at on off', clone: 'char delay hits stop shot breakAt name icon line guard guardLine ready on off',
   move: 'name sheet tall aura vfx cast hit shock stop dash len reach burn shot land boom lunge pop hint dmg',
   evolve: 'to pre sheet from tag stamp gain popAt brief skill flash at line bar pop',
-  heal: 'crit med light name sheet at mote', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from',
+  heal: 'crit med light name sheet at mote', endure: 'times lastStand name icon sheet marks line', breath: 't up dn deep dt', blend: 'all to from solid',
   final: 'hpRate hitRate rageRate breath blend canvas tag awaken burst koCool glow dream veil recoil evade airlock delta reform size big picks onTimeout onFinish moves hp heal power hit',
   mid: 'girth hpRate hitRate breath blend canvas tag awaken burst nap vent big moves hp hit calm',
   nap: 'at heal bonus healAt text', napText: 'name sleep hint wakeTag wake up', vent: 'hitRate',
