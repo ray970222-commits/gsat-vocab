@@ -13,7 +13,7 @@ BattleCharacters.add({
   // 破滅氣場：半血後，慢速答對的傷害少四成
   doom: { cut: 0.4, text: { tag: '破滅氣場！傷害 -40%', slow: '破滅氣場：慢答傷害 -40%' } },
   reform: 'spear',
-  blend: { all: 0.08, solid: true },
+  blend: { all: 0.18, solid: true },
   style: 'frames', big: 'ascent',
   moves: {
     rush: { name: '龍之俯衝', sheet: 'rush', odds: [3, 0], hit: 9, stop: 0.055, dash: [560, 800, 960, 1240], reach: 0.72 },
