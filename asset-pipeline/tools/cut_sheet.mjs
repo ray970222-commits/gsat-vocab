@@ -123,6 +123,8 @@ async function readFrames(dir, s, note) {
       for (const [q, part] of s.fadeLeft || []) if (q === k) for (let v = 0; v < h; v++) for (let u = 0; u < part * w; u++) { const t = u / (part * w); d[(v * w + u) * 4 + 3] *= t * t * (3 - 2 * t); } // 光束頂到左邊格線：慢慢變淡，不留一刀切邊
       for (const [q, ...m] of s.feather || []) if (q === k) for (let v = 0; v < h; v++) for (let u = 0; u < w; u++) { let e = 1; [u / w, v / h, 1 - (u + 1) / w, 1 - (v + 1) / h].forEach((x, z) => { if (m[z] && x < m[z]) { const t = x / m[z]; e *= t * t * (3 - 2 * t); } }); d[(v * w + u) * 4 + 3] *= e; } // 光芒頂到格線：[第幾格, 左, 上, 右, 下] 各留多寬慢慢變淡
       if (s.despill && bg.key) { const g = [0, 1, 2].filter((c) => bg.key[c] > Math.max(...bg.key) * 0.6), o = [0, 1, 2].filter((c) => !g.includes(c)); for (let i = 0; i < w * h; i++) { const m = Math.max(...o.map((c) => d[i * 4 + c])); for (const c of g) d[i * 4 + c] = Math.min(d[i * 4 + c], m); } } // 整張圖都不留幕布的顏色，角色身上沒有這個顏色才能用
+      // warm：綠幕上的金色、橘色半透明火光會混成黃綠色。用「這種亮度的火光本來該有多綠」反推混了多少背景
+      if (s.warm && bg.key) for (let i = 0; i < w * h; i++) { const j = i * 4, r = d[j], g = d[j + 1], b = d[j + 2]; if (!d[j + 3] || r < 40 || r < b) continue; const q = 0.7 + 0.29 * b / r, over = g - q * r; if (over <= 1) continue; const a = clamp(1 - over / 255 * 1.5, 0.05, 1); d[j + 1] = Math.round(q * r); d[j + 3] = Math.round(d[j + 3] * a); }
       dust(d, w, h, s.dust ?? Math.round(w * h * 0.00012));
       frames.push({ d, w, h, ...measure(d, w, h) });
     }
@@ -200,7 +202,7 @@ export async function cut(dir, { only, assets = path.join(REPO, 'battle_assets')
       const dur = s.dur || Array(n).fill(Math.round(1000 / (s.fps || 12)));
       if (dur.length !== n) throw Error(`${s.name} 有 ${n} 格，但 dur 寫了 ${dur.length} 個時間`);
       if (dur.some((v) => !(v > 0))) throw Error(`${s.name} 的 dur 每一格都要大於 0`);
-      out[s.name] = { file: `v8_webp/${name}`, frames: n, cols, rows, fw, fh, ox: l, oy: t, cell: 384, fps: 18, dur, ...(type === 'body' ? { mix: 0.035 } : {}), ...(type === 'shot' ? { at: [Math.round(l + fw / 2), Math.round(t + fh / 2)] } : {}), ...(type === 'boom' ? { front: 0.35 } : {}), ...(lost > 40 ? { clipped: lost } : {}), ...(s.extra || {}) };
+      out[s.name] = { file: `v8_webp/${name}`, frames: n, cols, rows, fw, fh, ox: l, oy: t, cell: 384, fps: 18, dur, ...(type === 'body' ? { mix: 0.035 } : {}), ...(s.cut ? { cut: s.cut } : {}), ...(type === 'shot' ? { at: [Math.round(l + fw / 2), Math.round(t + fh / 2)] } : {}), ...(type === 'boom' ? { front: 0.35 } : {}), ...(lost > 40 ? { clipped: lost } : {}), ...(s.extra || {}) };
       console.log(`  ✓ ${form.id}/${s.name}：${n} 格 ${fw}×${fh}，${(fs.statSync(path.join(assets, 'v8_webp', name)).size / 1024).toFixed(0)} KB`);
     }
   }

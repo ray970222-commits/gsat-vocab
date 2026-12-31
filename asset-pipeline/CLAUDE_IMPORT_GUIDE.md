@@ -111,7 +111,7 @@ BattleCharacters.add({
 - 選角卡的 `trait` 要跟實際數值一致。
 - 選角畫面只顯示一張正方形的圖，點下去才跳出介紹。圖放 `battle_assets/cards/<id>.webp`（512×512），由使用者提供，不要自己畫；還沒有圖時會先顯示 `card.icon`，在 REPORT.md 提醒使用者補圖。
 
-引擎做得到的特性：BOSS 的 `airlock` 半血前快答傷害等於中速、`delta` 半血後固定減傷但連對夠多就全額、`reform` 半血後換一整套圖、`size: [牠放大, 我方縮小]` 特別巨大的對手（只影響跟牠對戰的那一場）（寫法都照 rayquaza）；我方的 `heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強；第一關小 BOSS 的 `nap` 打瞌睡、`vent` 半血後變弱。
+引擎做得到的特性：BOSS 的 `airlock` 半血前快答傷害等於中速、`delta` 半血後固定減傷但連對夠多就全額、`reform` 半血後換一整套圖、`size: [牠放大, 我方縮小]` 特別巨大的對手（只影響跟牠對戰的那一場）（寫法都照 rayquaza）；`variant` 不單獨出場，本尊登場後有機率變成牠、`devour` 打中玩家就回血、`doom` 半血後慢速答對的傷害變少（寫法照 blackrayquaza）；我方的 `heal` 答對回血、`endure` 撐住致命傷和 1 HP 加成、`clone` 分身一起出招並擋下 1 次攻擊（寫法照 greninja，不能跟 `endure` 並用）、`evolve` 進化、`power` 傷害倍率、BOSS 的 `veil` 偽裝、`dream` 縮短時間和追加扣血、`recoil` 慢速打中會反震、`evade` 半血後閃避中慢速、招式的 `jolt` 讓下一次答對不算連對（寫法照 `garchomp.js`）、`rageRate` 半血後變強；第一關小 BOSS 的 `nap` 打瞌睡、`vent` 半血後變弱。
 
 ### 5. 日文
 角色檔最後加 `ja: { ... }`，結構跟中文一樣，只寫要翻的欄位：角色名、招式名、`hint`、特性、選角卡、覺醒台詞、狀態標籤、`dream.text`、`veil.text`、進化台詞，以及 `lang` 以外所有會顯示的中文。
